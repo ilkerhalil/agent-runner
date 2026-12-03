@@ -109,8 +109,16 @@ def main() -> int:
     base = f"http://127.0.0.1:{port}"
     server = subprocess.Popen(
         [
-            "uv", "run", "--project", str(FRAMEWORK_ROOT),
-            "agent-registry", "serve", "--host", "127.0.0.1", "--port", str(port),
+            "uv",
+            "run",
+            "--project",
+            str(FRAMEWORK_ROOT),
+            "agent-registry",
+            "serve",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
         ],
         cwd=FRAMEWORK_ROOT,
         env=env,
