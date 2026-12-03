@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from agent_registry.signers import HmacSigner
+from agent_registry_sdk.signers import HmacSigner
 
 from agent_runner import (
     AgentRunner,
@@ -392,8 +392,8 @@ def test_forged_grant_token_is_rejected_at_dispatch(
     """İmza resolve'ta değil, çağrı anında da doğrulanır: sahte token iş görmez."""
     from datetime import UTC, datetime, timedelta
 
-    from agent_registry.grants import issue_grant
-    from agent_registry.signers import HmacSigner
+    from agent_registry_sdk.grants import issue_grant
+    from agent_registry_sdk.signers import HmacSigner
 
     forged = issue_grant(
         signer=HmacSigner("attacker-key"),

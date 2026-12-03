@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from agent_registry.signers import HmacSigner
+from agent_registry_sdk.signers import HmacSigner
 
 from agent_runner import AgentRunner, FakeModel, ModelResponse, RunContext, Usage
 from agent_runner.errors import ToolDriftDetected

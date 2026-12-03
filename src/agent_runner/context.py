@@ -12,9 +12,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from agent_registry.grants import GrantError, verify_grant
-from agent_registry.manifest import AgentManifest
-from agent_registry.signers import Signer
+from agent_registry_sdk.grants import GrantError, verify_grant
+from agent_registry_sdk.manifest import AgentManifest
+from agent_registry_sdk.signers import Signer
 
 from .budget import BudgetMeter
 from .errors import GrantRejected, ToolNotAllowed, ToolScopeDenied

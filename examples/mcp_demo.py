@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from agent_registry.signers import HmacSigner  # noqa: E402
+from agent_registry_sdk.signers import HmacSigner  # noqa: E402
 
 from agent_runner import (  # noqa: E402
     AgentRunner,
@@ -55,7 +55,7 @@ def session(*, drift: bool = False) -> McpSession:
 
 
 def main() -> int:
-    from agent_registry.runtime import AgentRuntime
+    from agent_registry_sdk.runtime import AgentRuntime
 
     registry = FakeRegistry().start()
     try:

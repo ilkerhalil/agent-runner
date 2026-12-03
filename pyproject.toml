@@ -8,11 +8,11 @@ authors = [{ name = "İlker Halil Türer" }]
 requires-python = ">=3.12"
 keywords = ["agents", "runtime", "enforcement", "llm", "governance"]
 dependencies = [
-    "agent-registry",
+    "agent-registry-sdk",
 ]
 
 [tool.uv.sources]
-agent-registry = { path = "../agentic-framework", editable = true }
+agent-registry-sdk = { path = "../agent-registry-sdk", editable = true }
 
 [dependency-groups]
 dev = [

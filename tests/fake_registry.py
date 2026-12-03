@@ -14,10 +14,10 @@ from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from agent_registry.grants import issue_grant
-from agent_registry.manifest import AgentManifest
-from agent_registry.service.resolve import build_signed_payload
-from agent_registry.signers import HmacSigner
+from agent_registry_sdk.grants import issue_grant
+from agent_registry_sdk.manifest import AgentManifest
+from agent_registry_sdk.payload import build_signed_payload
+from agent_registry_sdk.signers import HmacSigner
 
 TENANT = "acme"
 SIGNING_KEY = "test-signing-key-with-enough-entropy"

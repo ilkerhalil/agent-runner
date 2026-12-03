@@ -16,8 +16,8 @@ jobs:
       # The dependency is a path source during development; in CI it is the public repo.
       - uses: actions/checkout@v4
         with:
-          repository: ilkerhalil/agent-registry
-          path: agentic-framework
+          repository: ilkerhalil/agent-registry-sdk
+          path: agent-registry-sdk
 
       - uses: astral-sh/setup-uv@v3
         with:

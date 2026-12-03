@@ -89,14 +89,14 @@ def main() -> int:
         print(f"framework repo not found at {FRAMEWORK_ROOT}", file=sys.stderr)
         return 2
 
-    from agent_registry.db import init_schema  # noqa: PLC0415
+    from agent_registry_sdk.db import init_schema  # noqa: PLC0415
 
     step("0. schema (migrations applied, idempotent)")
     init_schema()
     ok(f"{DATABASE_URL.rsplit('/', 1)[-1]} schema up to date")
 
     import uvicorn  # noqa: PLC0415
-    from agent_registry.api import app  # noqa: PLC0415
+    from agent_registry_sdk.api import app  # noqa: PLC0415
 
     port = free_port()
     base = f"http://127.0.0.1:{port}"
@@ -222,8 +222,8 @@ def main() -> int:
         ok(f"active in {body.get('env', 'prod')}")
 
         step("6. runner: resolve → grant → model → tools → attest")
-        from agent_registry.runtime import AgentRuntime  # noqa: PLC0415
-        from agent_registry.signers import HmacSigner  # noqa: PLC0415
+        from agent_registry_sdk.runtime import AgentRuntime  # noqa: PLC0415
+        from agent_registry_sdk.signers import HmacSigner  # noqa: PLC0415
 
         from agent_runner import (  # noqa: PLC0415
             AgentRunner,
@@ -328,7 +328,7 @@ def main() -> int:
     finally:
         server.should_exit = True
         thread.join(timeout=5)
-        from agent_registry.db import close_pool  # noqa: PLC0415
+        from agent_registry_sdk.db import close_pool  # noqa: PLC0415
 
         close_pool()
 
