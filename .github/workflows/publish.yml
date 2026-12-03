@@ -27,6 +27,18 @@ jobs:
       - name: Show what would be published
         run: |
           unzip -p dist/*.whl '*/METADATA' | grep -E '^(Name|Version|Requires-Dist|Requires-Python)'
+      - name: Refuse to overwrite an already published version
+        run: |
+          NAME=$(python3 -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['name'])")
+          VER=$(python3 -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])")
+          echo "distribution: $NAME $VER"
+          CODE=$(curl -s -o /tmp/pypi.json -w "%{http_code}" "https://pypi.org/pypi/$NAME/$VER/json")
+          if [ "$CODE" = "200" ]; then
+            OWNER=$(python3 -c "import json;d=json.load(open('/tmp/pypi.json'));print(d['info'].get('author') or d['info'].get('author_email') or 'unknown')")
+            echo "::error::$NAME $VER is already published (owner: $OWNER). Bump the version, or rename the distribution in pyproject.toml."
+            exit 1
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: dist

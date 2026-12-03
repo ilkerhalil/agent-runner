@@ -233,17 +233,12 @@ src/agent_runner/
 Tests start a fake registry over real HTTP: same signing payload, same HMAC, same grant shape, same
 401/503 behaviour — only the Postgres behind it is missing.
 
-## Publishing
+## PyPI
 
-Tag-driven, credential-free (PyPI trusted publishing):
+Bu dağıtım adı PyPI'da **başkasına ait**: `agent-runner 0.2.0`. `publish.yml` aynı sürüm yayındaysa
+erken durur. Boş alternatif set: `sicil-runner` (önce `sicil-sdk`). İsim değişirse: `pyproject.toml`
+içindeki `name` ve `agent-registry-sdk>=0.1.0,<0.2` bağımlılığı, ardından PyPI'da pending publisher
+(workflow `publish.yml`, environment `pypi`).
 
-```bash
-git tag v0.1.0 && git push origin v0.1.0
-```
+Yükleme OIDC ile yapılır; repoda token yok.
 
-One-time setup on PyPI → *Publishing* → *pending publisher*: owner `ilkerhalil`, repository
-`agent-runner`, workflow `publish.yml`, environment `pypi`. The workflow builds with `uv build --no-sources`
-so the development path source never leaks into the metadata, and prints the resulting
-`Requires-Dist` lines before uploading.
-
-Publish `agent-registry-sdk` first — this package depends on it (`>=0.1.0,<0.2`).
