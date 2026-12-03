@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -41,11 +42,29 @@ def cmd_mcp_lock(args: argparse.Namespace) -> int:
     try:
         session.initialize()
         tools = session.list_tools()
+        scopes = _scopes(args.scope)
+        if args.registry:
+            from .catalog import approvals_from_catalog, fetch_tool_catalog
+
+            key_env = args.registry_key_env or "REGISTRY_API_KEY"
+            api_key = os.environ.get(key_env)
+            if not api_key:
+                raise SystemExit(f"environment variable {key_env} is not set")
+            try:
+                catalog = fetch_tool_catalog(args.registry, api_key, tenant=args.catalog_tenant)
+                approved = approvals_from_catalog(
+                    tools, catalog, allow_unapproved=args.allow_unapproved
+                )
+            except RunnerError as exc:
+                print(f"[FAIL] {getattr(exc, 'code', 'error')}: {exc}", file=sys.stderr)
+                return 1
+            scopes = {**approved, **scopes}  # açık --scope, registry onayını geçersiz kılar
+            print(f"checked {len(tools)} tool(s) against the registry catalog")
         lock = McpLock.from_tools(
             server=args.server,
             fingerprint=session.fingerprint,
             tools=tools,
-            scopes=_scopes(args.scope),
+            scopes=scopes,
         )
     finally:
         session.close()
@@ -89,6 +108,18 @@ def build_parser() -> argparse.ArgumentParser:
     lock.add_argument("--url", help="HTTP MCP endpoint")
     lock.add_argument("--out", default="mcp.lock.json")
     lock.add_argument("--replace", action="store_true", help="drop other servers from the lock")
+    lock.add_argument("--registry", help="registry base URL to check approvals against")
+    lock.add_argument(
+        "--registry-key-env",
+        default="REGISTRY_API_KEY",
+        help="env var holding a publisher/security API key (default: REGISTRY_API_KEY)",
+    )
+    lock.add_argument("--catalog-tenant", help="catalog tenant to read (default: key's tenant)")
+    lock.add_argument(
+        "--allow-unapproved",
+        action="store_true",
+        help="local trials only: lock tools that have no registry approval",
+    )
     lock.add_argument(
         "--scope",
         action="append",

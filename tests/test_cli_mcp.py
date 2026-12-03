@@ -11,6 +11,8 @@ import pytest
 
 from agent_runner.cli import main
 from agent_runner.mcp import McpLock
+from tests.fake_registry import FakeRegistry
+from tests.test_mcp import session
 
 SERVER = Path(__file__).resolve().parent / "mcp_server.py"
 
@@ -91,3 +93,106 @@ def test_scope_argument_requires_an_equals_sign(lock_file: Path) -> None:
 
     with pytest.raises(SystemExit):
         _scopes(["kb.search"])
+
+
+# -- registry onayı ----------------------------------------------------------
+
+
+def _live_tools() -> list[dict[str, Any]]:
+    probe = session()
+    try:
+        probe.initialize()
+        return [
+            {
+                "name": tool.name,
+                "schema_hash": tool.schema_hash,
+                "required_scopes": ["kb:read"] if tool.name == "kb.search" else ["claims:read"],
+            }
+            for tool in probe.list_tools()
+        ]
+    finally:
+        probe.close()
+
+
+def _lock_with_registry(
+    registry_server: Any, lock_file: Path, *extra: str, monkeypatch: Any
+) -> int:
+    monkeypatch.setenv("REGISTRY_API_KEY", "publisher-key")
+    return main(
+        [
+            "mcp-lock",
+            "--server",
+            "kb",
+            "--command",
+            command(),
+            "--out",
+            str(lock_file),
+            "--registry",
+            registry_server.base_url,
+            *extra,
+        ]
+    )
+
+
+def test_lock_uses_the_registry_approval(lock_file: Path, monkeypatch: Any) -> None:
+    server = FakeRegistry(catalog_tools=_live_tools()).start()
+    try:
+        assert _lock_with_registry(server, lock_file, monkeypatch=monkeypatch) == 0
+    finally:
+        server.stop()
+
+    lock = McpLock.load(lock_file)
+    assert lock.approvals("kb")["kb.search"].required_scopes == ("kb:read",)
+    assert lock.approvals("kb")["crm.lookup"].required_scopes == ("claims:read",)
+
+
+def test_lock_refuses_a_schema_the_registry_did_not_approve(
+    lock_file: Path, monkeypatch: Any
+) -> None:
+    tools = _live_tools()
+    tools[0] = dict(tools[0], schema_hash="sha256:" + "b" * 64)
+    server = FakeRegistry(catalog_tools=tools).start()
+    try:
+        assert _lock_with_registry(server, lock_file, monkeypatch=monkeypatch) == 1
+    finally:
+        server.stop()
+    assert not lock_file.exists()
+
+
+def test_lock_refuses_a_tool_without_any_approval(lock_file: Path, monkeypatch: Any) -> None:
+    tools = [tool for tool in _live_tools() if tool["name"] == "kb.search"]
+    server = FakeRegistry(catalog_tools=tools).start()
+    try:
+        assert _lock_with_registry(server, lock_file, monkeypatch=monkeypatch) == 1
+        # Yerel deneme için açık izin varsa kilit yazılır ama şema yine sabitlenir.
+        assert (
+            _lock_with_registry(server, lock_file, "--allow-unapproved", monkeypatch=monkeypatch)
+            == 0
+        )
+    finally:
+        server.stop()
+
+    assert "crm.lookup" in McpLock.load(lock_file).approvals("kb")
+
+
+def test_lock_fails_when_the_registry_is_unreachable(lock_file: Path, monkeypatch: Any) -> None:
+    server = FakeRegistry(catalog_tools=_live_tools()).start()
+    server.down = True
+    try:
+        assert _lock_with_registry(server, lock_file, monkeypatch=monkeypatch) == 1
+    finally:
+        server.stop()
+
+
+def test_catalog_tenant_is_passed_through(lock_file: Path, monkeypatch: Any) -> None:
+    server = FakeRegistry(catalog_tools=_live_tools()).start()
+    try:
+        assert (
+            _lock_with_registry(
+                server, lock_file, "--catalog-tenant", "acme", monkeypatch=monkeypatch
+            )
+            == 0
+        )
+        assert server.catalog_requests and "tenant=acme" in server.catalog_requests[0]
+    finally:
+        server.stop()

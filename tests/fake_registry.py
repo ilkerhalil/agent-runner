@@ -61,6 +61,8 @@ class FakeRegistry:
     down: bool = False
     unauthorized: bool = False
     attestations: list[dict[str, Any]] = field(default_factory=list)
+    catalog_tools: list[dict[str, Any]] = field(default_factory=list)
+    catalog_requests: list[str] = field(default_factory=list)
     _server: ThreadingHTTPServer | None = None
     _thread: threading.Thread | None = None
 
@@ -136,6 +138,10 @@ class FakeRegistry:
                     return
                 if "/resolve" in self.path:
                     self._reply(200, registry.envelope())
+                    return
+                if "/v1/catalogs/tools" in self.path:
+                    registry.catalog_requests.append(self.path)
+                    self._reply(200, {"tools": registry.catalog_tools})
                     return
                 self._reply(404, {"detail": "not found"})
 

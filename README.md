@@ -40,9 +40,9 @@ tokens, cost, latency and the manifest hash they ran under.
 - **The grant signature is re-verified only if you give the runner a verifier.** Pass
   `grant_verifier=` and `verify_grant` runs on every tool call, with the tool name as the audience;
   leave it out and the run span records `grant.signature_per_call=false` instead of pretending.
-- **`required_scopes` for a tool lives in the MCP lock file, not in the registry.** The registry's
-  `tool_catalog` holds owner and description, not a scope mapping or a schema hash. When that exists,
-  the lock is generated from it.
+- **`required_scopes` comes from the registry approval when you pass `--registry`**; the flag exists
+  because the runtime role cannot read catalogs, so the lock (built by CI with a publisher key) is the
+  only copy the runner sees. Without `--registry`, the lock's scopes are whatever the CLI was given.
 - **Attestation records *which version ran*, not whether it succeeded.** Outcome lives in spans, not
   in the audit ledger — high-volume, low-signal data does not belong in an append-only table.
 - **No price table for a model means no run.** `ModelUnpriced` is raised rather than letting the
@@ -57,10 +57,24 @@ it needs. Drift — changed schema, removed tool, or a different endpoint — st
 has any tools at all.
 
 ```bash
-agent-runner mcp-lock   --server kb --command "python mcp_server.py" \
-                        --scope kb.search=kb:read --out mcp.lock.json
+# 1. approve the schema in the registry (publisher or security role)
+curl -sS -X PUT http://127.0.0.1:8100/v1/catalogs/tools/kb.search \
+  -H "Authorization: Bearer $PUB_KEY" -H 'Content-Type: application/json' \
+  -d '{"owner":"platform","schema_hash":"sha256:2db5…","required_scopes":["kb:read"]}'
+
+# 2. CI writes the lock from the live server, checked against that approval
+REGISTRY_API_KEY=$PUB_KEY agent-runner mcp-lock --server kb \
+  --command "python mcp_server.py" --registry http://127.0.0.1:8100 --out mcp.lock.json
+
+# 3. every build verifies the live schema still matches the lock
 agent-runner mcp-verify --server kb --command "python mcp_server.py"
 ```
+
+Approval has two homes on purpose: the registry holds the decision (with an audit entry and an
+owner), the lock file holds the copy the runtime reads — a runtime key cannot read catalogs, and a
+lock that only lived in the database would be invisible in review. `mcp-lock --registry` refuses to
+write anything when the live schema differs from the approved hash, or when a tool has no approval at
+all (`--allow-unapproved` exists for local trials and still pins the hash).
 
 ```
 ▸ 3. The server ships a schema change after approval (rug-pull)
@@ -187,7 +201,7 @@ from the database. Captured output, 2026-12-03:
   · agent_registry_runtime_coverage_ratio{tenant="acme"} 1.0000
 ```
 
-Status: 34 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
+Status: 39 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
 
 ## Layout
 

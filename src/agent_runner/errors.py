@@ -66,3 +66,9 @@ class McpError(RunnerError):
     """MCP sunucusu hata döndürdü ya da protokolü konuşmadı."""
 
     code = "mcp_error"
+
+
+class CatalogError(RunnerError):
+    """Registry kataloğu okunamadı ya da araç için onay kaydı yok."""
+
+    code = "catalog_error"

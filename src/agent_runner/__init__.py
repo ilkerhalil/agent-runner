@@ -6,9 +6,11 @@ araç listesi.
 """
 
 from .budget import BudgetMeter
+from .catalog import approvals_from_catalog, fetch_tool_catalog
 from .context import RunContext
 from .errors import (
     BudgetExceeded,
+    CatalogError,
     GrantRejected,
     ManifestRejected,
     McpError,
@@ -37,10 +39,13 @@ from .tools import ToolRegistry, ToolSpec
 __all__ = [
     "PRICES_USD_PER_MTOK",
     "AgentRunner",
+    "approvals_from_catalog",
     "BudgetExceeded",
     "BudgetMeter",
+    "CatalogError",
     "cost_usd",
     "FakeModel",
+    "fetch_tool_catalog",
     "GrantRejected",
     "HttpTransport",
     "ManifestRejected",
