@@ -37,6 +37,7 @@ class RunContext:
     budget: BudgetMeter
     telemetry: Telemetry
     messages: list[dict[str, Any]] = field(default_factory=list)
+    task: dict[str, Any] | None = None
     tool_calls: int = 0
     strict_tool_calls: bool = True
     now: Any = field(default=lambda: datetime.now(UTC))

@@ -21,6 +21,7 @@ from .errors import (
     ToolNotAllowed,
     ToolScopeDenied,
 )
+from .journal import JournalEntry, RunJournal
 from .mcp import (
     HttpTransport,
     McpGateway,
@@ -48,6 +49,7 @@ __all__ = [
     "fetch_tool_catalog",
     "GrantRejected",
     "HttpTransport",
+    "JournalEntry",
     "ManifestRejected",
     "McpError",
     "McpGateway",
@@ -60,6 +62,7 @@ __all__ = [
     "OpenAICompatModel",
     "otel_sink",
     "RunContext",
+    "RunJournal",
     "RunResult",
     "RunnerError",
     "Span",

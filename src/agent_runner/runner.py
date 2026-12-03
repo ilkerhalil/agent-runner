@@ -28,6 +28,7 @@ from agent_registry.signers import Signer
 from .budget import BudgetMeter
 from .context import RunContext
 from .errors import GrantRejected, ManifestRejected, RunnerError
+from .journal import RunJournal
 from .model import ModelClient
 from .telemetry import Telemetry
 from .tools import ToolRegistry
@@ -70,6 +71,7 @@ class AgentRunner:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),  # noqa: E731
         strict_tool_calls: bool = True,
         grant_verifier: Signer | None = None,
+        journal: RunJournal | None = None,
     ) -> None:
         self.runtime = runtime
         self.tools = tools
@@ -82,6 +84,7 @@ class AgentRunner:
         self.now = now
         self.strict_tool_calls = strict_tool_calls
         self.grant_verifier = grant_verifier
+        self.journal = journal
 
     # -- çalıştırma ----------------------------------------------------------
 
@@ -156,8 +159,12 @@ class AgentRunner:
                     "grant.expires_at": grant.get("expires_at"),
                 },
             ) as span:
+                failure: str | None = None
                 try:
                     result.output = handler(ctx)
+                except BaseException as exc:
+                    failure = f"{type(exc).__name__}: {exc}"
+                    raise
                 finally:
                     result.cost_usd = budget.spent_usd
                     result.model_calls = budget.calls
@@ -174,6 +181,22 @@ class AgentRunner:
                     # görevin başarılı olup olmadığına bağlı değildir.
                     if self.attest:
                         self._attest(resolved, result, span)
+                    if self.journal is not None:
+                        self.journal.write(
+                            run_id=run_id,
+                            agent=resolved.agent,
+                            tenant=resolved.tenant,
+                            version=resolved.version,
+                            env=resolved.env,
+                            manifest_hash=resolved.manifest_hash,
+                            status="ok" if failure is None else "error",
+                            task=ctx.task,
+                            output=result.output if failure is None else None,
+                            error=failure,
+                            cost_usd=budget.spent_usd,
+                            model_calls=budget.calls,
+                            tool_calls=ctx.tool_calls,
+                        )
         except RunnerError:
             raise
         finally:

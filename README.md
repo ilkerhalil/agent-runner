@@ -91,6 +91,17 @@ Run it: `uv run python examples/mcp_demo.py` (real subprocess MCP server over st
 Tool calls go through `McpSession.call_tool`, so scopes, spans and the budget meter behave exactly
 as they do for local handlers. HTTP JSON-RPC servers work the same way via `HttpTransport`.
 
+## Run journal: production runs become eval candidates
+
+`AgentRunner(..., journal=RunJournal("runs.jsonl"))` writes one line per run — task, output, status,
+cost, version — and `evalkit import-traces` turns it into a dataset draft. A failed run lands with
+`status: "error"` and no output, so it can never be mistaken for a passing case. The journal is off by
+default because it stores task text; `redact=` runs before the line is written.
+
+```python
+journal = RunJournal("runs.jsonl", redact=lambda row: {**row, "task": {"text": "[masked]"}})
+```
+
 ## Telemetry
 
 Every span is a dict; pass a sink and they leave the process:
@@ -201,7 +212,7 @@ from the database. Captured output, 2026-12-03:
   · agent_registry_runtime_coverage_ratio{tenant="acme"} 1.0000
 ```
 
-Status: 39 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
+Status: 42 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
 
 ## Layout
 
