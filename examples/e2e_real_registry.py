@@ -16,8 +16,8 @@ from __future__ import annotations
 import json
 import os
 import socket
+import subprocess
 import sys
-import threading
 import time
 import urllib.error
 import urllib.request
@@ -89,28 +89,46 @@ def main() -> int:
         print(f"framework repo not found at {FRAMEWORK_ROOT}", file=sys.stderr)
         return 2
 
-    from agent_registry_sdk.db import init_schema  # noqa: PLC0415
+    env = os.environ.copy()
 
     step("0. schema (migrations applied, idempotent)")
-    init_schema()
+    init = subprocess.run(
+        ["uv", "run", "--project", str(FRAMEWORK_ROOT), "agent-registry", "init-db"],
+        cwd=FRAMEWORK_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    if init.returncode != 0:
+        print(init.stdout + init.stderr, file=sys.stderr)
+        return 2
     ok(f"{DATABASE_URL.rsplit('/', 1)[-1]} schema up to date")
 
-    import uvicorn  # noqa: PLC0415
-    from agent_registry_sdk.api import app  # noqa: PLC0415
-
+    # Sunucu ayrı bir süreç: kontrol düzlemi veri düzleminden gerçekten ayrı.
     port = free_port()
     base = f"http://127.0.0.1:{port}"
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    for _ in range(100):
-        if server.started:
-            break
-        time.sleep(0.05)
-    if not server.started:
-        print("server did not start", file=sys.stderr)
+    server = subprocess.Popen(
+        [
+            "uv", "run", "--project", str(FRAMEWORK_ROOT),
+            "agent-registry", "serve", "--host", "127.0.0.1", "--port", str(port),
+        ],
+        cwd=FRAMEWORK_ROOT,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    for _ in range(400):
+        try:
+            with urllib.request.urlopen(f"{base}/healthz", timeout=1) as resp:
+                if resp.status == 200:
+                    break
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            time.sleep(0.1)
+    else:
+        server.terminate()
+        print("registry did not start", file=sys.stderr)
         return 2
-    ok(f"registry listening on {base}")
+    ok(f"registry listening on {base} (pid {server.pid})")
 
     try:
         version = f"1.0.{int(datetime.now(UTC).timestamp()) % 10000}"
@@ -290,18 +308,31 @@ def main() -> int:
             ok(f"unlisted tool refused: {exc}")
 
         step("8. database: the attestation row really exists")
-        import psycopg  # noqa: PLC0415
-
-        with psycopg.connect(DATABASE_URL) as conn, conn.cursor() as cur:
-            cur.execute(
-                "SELECT a.run_id, v.semver, a.env, a.region, a.manifest_hash, a.reported_by "
-                "FROM runtime_attestation a "
-                "JOIN agent_version v ON v.id = a.version_id "
-                "WHERE a.run_id = %s",
-                (result.run_id,),
-            )
-            row = cur.fetchone()
-        assert row is not None, "attestation row missing"
+        # Runner'ın venv'inde psycopg yok (ayrımın kanıtı): sorgu sunucunun venv'inde koşar.
+        sql = (
+            "SELECT a.run_id, v.semver, a.env, a.region, a.manifest_hash, a.reported_by "
+            "FROM runtime_attestation a JOIN agent_version v ON v.id = a.version_id "
+            "WHERE a.run_id = %s"
+        )
+        script = (
+            "import json,os,psycopg\n"
+            "with psycopg.connect(os.environ['DATABASE_URL']) as c, c.cursor() as cur:\n"
+            f"    cur.execute({sql!r}, {[result.run_id]!r})\n"
+            "    print(json.dumps(cur.fetchall(), default=str))\n"
+        )
+        out = subprocess.run(
+            ["uv", "run", "--project", str(FRAMEWORK_ROOT), "python", "-c", script],
+            cwd=FRAMEWORK_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        if out.returncode != 0:
+            print(out.stdout + out.stderr, file=sys.stderr)
+            return 2
+        rows = json.loads(out.stdout.strip().splitlines()[-1])
+        assert rows, "attestation row missing"
+        row = rows[0]
         detail(f"runtime_attestation: {row[0][:16]}… {row[1]} {row[2]}/{row[3]} by {row[5]}")
         assert row[4] == result.manifest_hash, (
             "attested manifest_hash differs from the resolved one"
@@ -320,17 +351,23 @@ def main() -> int:
         ]
         for ln in coverage:
             detail(ln.strip())
+
+        step("10. ledger: the signed root that covers this run")
+        status, root = call("GET", f"{base}/v1/transparency/root", SEC)
+        assert status == 200, (status, root)
+        detail(f"tree_size {root['tree_size']} · root {root['root_hash'][:28]}…")
+        detail(f"signed_at {root['signed_at']} · signature {root['signature'][:24]}…")
         print(
             "\nDone: register → version → eval → promote → signed resolve → "
             "enforced run → attestation → coverage.\n"
         )
         return 0
     finally:
-        server.should_exit = True
-        thread.join(timeout=5)
-        from agent_registry_sdk.db import close_pool  # noqa: PLC0415
-
-        close_pool()
+        server.terminate()
+        try:
+            server.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.kill()
 
 
 if __name__ == "__main__":
