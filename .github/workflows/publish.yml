@@ -1,0 +1,46 @@
+name: publish
+
+# PyPI'a yayın yalnız etiketle olur: v0.1.0 gibi bir tag push edildiğinde.
+# Kimlik bilgisi YOK: PyPI "trusted publishing" (OIDC) kullanılır — PyPI'da
+# project → Publishing → "pending publisher" olarak
+#   owner=ilkerhalil, repo=agent-runner, workflow=publish.yml, environment=pypi
+# tanımlanmalıdır. Aksi halde upload adımı token bulamaz ve durur (sessizce geçmez).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+      - name: Build wheel and sdist without path sources
+        run: uv build --no-sources
+      - name: Show what would be published
+        run: |
+          unzip -p dist/*.whl '*/METADATA' | grep -E '^(Name|Version|Requires-Dist|Requires-Python)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
