@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: runner
+
+      # The dependency is a path source during development; in CI it is the public repo.
+      - uses: actions/checkout@v4
+        with:
+          repository: ilkerhalil/agent-registry
+          path: agentic-framework
+
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+
+      - name: Install
+        working-directory: runner
+        run: uv sync --frozen
+
+      - name: Lint
+        working-directory: runner
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Type check
+        working-directory: runner
+        run: uv run mypy src
+
+      - name: Test
+        working-directory: runner
+        run: uv run pytest --cov=src/agent_runner --cov-fail-under=90 --cov-report=term-missing
