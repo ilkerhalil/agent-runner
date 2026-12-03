@@ -160,10 +160,12 @@ class AgentRunner:
                 },
             ) as span:
                 failure: str | None = None
+                failure_code: str | None = None
                 try:
                     result.output = handler(ctx)
                 except BaseException as exc:
                     failure = f"{type(exc).__name__}: {exc}"
+                    failure_code = getattr(exc, "code", type(exc).__name__)
                     raise
                 finally:
                     result.cost_usd = budget.spent_usd
@@ -180,7 +182,13 @@ class AgentRunner:
                     # Attestation hata durumunda da yazılır: "hangi sürüm çalıştı" sorusu
                     # görevin başarılı olup olmadığına bağlı değildir.
                     if self.attest:
-                        self._attest(resolved, result, span)
+                        self._attest(
+                            resolved,
+                            result,
+                            span,
+                            outcome="ok" if failure is None else "error",
+                            error_code=failure_code,
+                        )
                     if self.journal is not None:
                         self.journal.write(
                             run_id=run_id,
@@ -229,9 +237,23 @@ class AgentRunner:
             raise GrantRejected(f"grant expired at {expires_at.isoformat()}")
         return grant
 
-    def _attest(self, resolved: ResolvedAgent, result: RunResult, span: Any) -> None:
+    def _attest(
+        self,
+        resolved: ResolvedAgent,
+        result: RunResult,
+        span: Any,
+        *,
+        outcome: str,
+        error_code: str | None,
+    ) -> None:
         try:
-            self.runtime.attest(resolved, run_id=result.run_id)
+            self.runtime.attest(
+                resolved,
+                run_id=result.run_id,
+                outcome=outcome,
+                error_code=error_code,
+                cost_usd=result.cost_usd,
+            )
             result.attested = True
         except ResolutionError as exc:  # registry kapalı: görev bitti, kanıt yazılamadı
             result.attest_error = str(exc)
