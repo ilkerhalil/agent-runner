@@ -8,3 +8,5 @@ __pycache__/
 .e2e-cache/
 artifacts/
 dist/
+
+.demo-mcp.lock.json

@@ -54,3 +54,15 @@ class ModelUnpriced(RunnerError):
     """Modelin fiyatı bilinmiyor; bütçe ölçülemezse bütçe zorlanamaz."""
 
     code = "model_unpriced"
+
+
+class ToolDriftDetected(RunnerError):
+    """Onaylanan araç şeması canlı MCP sunucusundakiyle uyuşmuyor (rug-pull)."""
+
+    code = "tool_drift"
+
+
+class McpError(RunnerError):
+    """MCP sunucusu hata döndürdü ya da protokolü konuşmadı."""
+
+    code = "mcp_error"

@@ -23,6 +23,7 @@ from typing import Any
 
 from agent_registry.manifest import AgentManifest
 from agent_registry.runtime import AgentRuntime, ResolutionError, ResolvedAgent
+from agent_registry.signers import Signer
 
 from .budget import BudgetMeter
 from .context import RunContext
@@ -68,6 +69,7 @@ class AgentRunner:
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),  # noqa: E731
         strict_tool_calls: bool = True,
+        grant_verifier: Signer | None = None,
     ) -> None:
         self.runtime = runtime
         self.tools = tools
@@ -79,6 +81,7 @@ class AgentRunner:
         self.clock = clock
         self.now = now
         self.strict_tool_calls = strict_tool_calls
+        self.grant_verifier = grant_verifier
 
     # -- çalıştırma ----------------------------------------------------------
 
@@ -123,6 +126,8 @@ class AgentRunner:
             telemetry=self.telemetry,
             strict_tool_calls=self.strict_tool_calls,
             now=self.now,
+            grant_token=resolved.grant_token,
+            grant_verifier=self.grant_verifier,
         )
         result = RunResult(
             run_id=run_id,
@@ -189,6 +194,8 @@ class AgentRunner:
         if set(grant.get("scopes") or []) != set(manifest.data_scopes):
             raise GrantRejected("grant scopes do not match the manifest")
         raw = grant.get("expires_at")
+        if not isinstance(raw, str):
+            raise GrantRejected("grant carries no expiry")
         try:
             expires_at = datetime.fromisoformat(raw)
         except (TypeError, ValueError) as exc:

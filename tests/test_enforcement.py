@@ -11,10 +11,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from agent_registry.signers import HmacSigner
 
 from agent_runner import (
     AgentRunner,
     BudgetExceeded,
+    BudgetMeter,
     FakeModel,
     GrantRejected,
     ManifestRejected,
@@ -29,7 +31,7 @@ from agent_runner import (
 )
 from agent_runner.model import ToolCall
 from tests.conftest import MovableClock, make_runtime
-from tests.fake_registry import FakeRegistry, make_manifest
+from tests.fake_registry import GRANT_KEY, FakeRegistry, make_manifest
 
 
 def cheap_model(*responses: ModelResponse, name: str = "fake-small") -> FakeModel:
@@ -354,6 +356,74 @@ def test_tool_scope_the_grant_lacks_is_denied(
             "claim-triage", lambda ctx: ctx.call_tool("billing.refund", {})
         )
     assert "needs scopes the grant lacks" in str(excinfo.value)
+    assert tool_calls.names == []
+
+
+def test_grant_signature_is_reverified_on_every_tool_call(
+    registry: FakeRegistry, runtime: Any, tools: Any
+) -> None:
+    model = cheap_model(
+        ModelResponse(
+            tool_calls=(ToolCall(name="kb.search", args={"q": "claim"}),), usage=Usage(10, 5)
+        ),
+        ModelResponse(text="ok", usage=Usage(10, 5)),
+    )
+    runner = AgentRunner(
+        runtime=runtime,
+        tools=tools,
+        model=model,
+        grant_verifier=HmacSigner(GRANT_KEY),
+    )
+
+    def handler(ctx: RunContext) -> str:
+        first = ctx.complete([{"role": "user", "content": "triage"}])
+        for call in first.tool_calls:
+            ctx.call_tool(call.name, call.args)
+        return "done"
+
+    runner.run("claim-triage", handler)
+    tool_span = next(s for s in runner.telemetry.spans if s.name == "tool.call")
+    assert tool_span.attributes["grant.signature_per_call"] is True
+
+
+def test_forged_grant_token_is_rejected_at_dispatch(
+    registry: FakeRegistry, runtime: Any, tools: Any, tool_calls: Any
+) -> None:
+    """İmza resolve'ta değil, çağrı anında da doğrulanır: sahte token iş görmez."""
+    from datetime import UTC, datetime, timedelta
+
+    from agent_registry.grants import issue_grant
+    from agent_registry.signers import HmacSigner
+
+    forged = issue_grant(
+        signer=HmacSigner("attacker-key"),
+        agent="claim-triage",
+        tenant="acme",
+        version="2.3.1",
+        env="prod",
+        scopes=["claims:read", "kb:read"],
+        audience=["kb.search", "crm.lookup"],
+        expires_at=datetime.now(UTC) + timedelta(seconds=60),
+    )
+    ctx = RunContext(
+        run_id="forged",
+        agent="claim-triage",
+        tenant="acme",
+        version="2.3.1",
+        env="prod",
+        manifest=make_manifest(),
+        grant={"scopes": ["claims:read", "kb:read"], "expires_at": forged["expires_at"]},
+        model=cheap_model(),
+        tools=tools,
+        budget=BudgetMeter(1.0, model="fake-small"),
+        telemetry=Telemetry(),
+        grant_token=forged["token"],
+        grant_verifier=HmacSigner(GRANT_KEY),
+    )
+
+    with pytest.raises(GrantRejected) as excinfo:
+        ctx.call_tool("kb.search", {"q": "x"})
+    assert "grant signature rejected" in str(excinfo.value)
     assert tool_calls.names == []
 
 

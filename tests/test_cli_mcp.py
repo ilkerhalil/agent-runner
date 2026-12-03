@@ -1,0 +1,93 @@
+"""CLI: kilit üretimi ve drift denetimi — CI'nın çalıştırdığı yol."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from agent_runner.cli import main
+from agent_runner.mcp import McpLock
+
+SERVER = Path(__file__).resolve().parent / "mcp_server.py"
+
+
+@pytest.fixture
+def lock_file(tmp_path: Path) -> Path:
+    return tmp_path / "mcp.lock.json"
+
+
+def command() -> str:
+    return f"{sys.executable} {SERVER}"
+
+
+def test_mcp_lock_then_verify(lock_file: Path) -> None:
+    exit_code = main(
+        [
+            "mcp-lock",
+            "--server",
+            "kb",
+            "--command",
+            command(),
+            "--out",
+            str(lock_file),
+            "--scope",
+            "kb.search=kb:read",
+            "--scope",
+            "crm.lookup=claims:read",
+        ]
+    )
+    assert exit_code == 0
+
+    data = json.loads(lock_file.read_text())
+    assert set(data["servers"]["kb"]["tools"]) == {"kb.search", "crm.lookup"}
+    assert data["servers"]["kb"]["tools"]["kb.search"]["required_scopes"] == ["kb:read"]
+
+    assert (
+        main(["mcp-verify", "--server", "kb", "--command", command(), "--lock", str(lock_file)])
+        == 0
+    )
+
+
+def test_verify_fails_when_the_server_drifts(lock_file: Path, monkeypatch: Any) -> None:
+    assert (
+        main(["mcp-lock", "--server", "kb", "--command", command(), "--out", str(lock_file)]) == 0
+    )
+
+    monkeypatch.setenv("FAKE_MCP_DRIFT", "1")
+    exit_code = main(
+        ["mcp-verify", "--server", "kb", "--command", command(), "--lock", str(lock_file)]
+    )
+    assert exit_code == 1
+
+
+def test_lock_merges_servers_unless_replace_is_given(lock_file: Path) -> None:
+    base = McpLock.load  # dokunmadan bırak: dosya CLI ile üretilsin
+    assert base is not None
+    main(["mcp-lock", "--server", "kb", "--command", command(), "--out", str(lock_file)])
+    main(["mcp-lock", "--server", "other", "--command", command(), "--out", str(lock_file)])
+    assert set(McpLock.load(lock_file).servers) == {"kb", "other"}
+
+    main(
+        [
+            "mcp-lock",
+            "--server",
+            "kb",
+            "--command",
+            command(),
+            "--out",
+            str(lock_file),
+            "--replace",
+        ]
+    )
+    assert set(McpLock.load(lock_file).servers) == {"kb"}
+
+
+def test_scope_argument_requires_an_equals_sign(lock_file: Path) -> None:
+    from agent_runner.cli import _scopes
+
+    with pytest.raises(SystemExit):
+        _scopes(["kb.search"])

@@ -27,6 +27,7 @@ registry, it is the dispatcher. An agent handler cannot reach past either one.
 | `tools` | allowlist in `call_tool` + tool set offered to the model | before the handler executes |
 | `budget_usd_per_task` | `BudgetMeter.charge` after every model call | on the call that crosses the limit |
 | `max_latency_p95_ms` | stall guard at `p95 × 3` | on a genuine hang |
+| MCP tool schemas | `mcp.lock.json` vs the live `tools/list` hash | before the run builds any tools |
 | — | `runtime.attest` | writes the version that ran, even after an abort |
 
 Measured, not asserted: every model call, every tool call and the run itself emit a span with
@@ -36,15 +37,56 @@ tokens, cost, latency and the manifest hash they ran under.
 
 - **No prompt framework, no orchestration graph.** The handler is your code; the runner only gates
   what it can reach.
-- **The signature is verified once, at resolve.** Per-call re-verification would need the raw grant
-  token, which the SDK currently drops. The runner re-checks expiry and scopes on *every* tool call,
-  which is the part that changes during a long task.
-- **`required_scopes` for a tool lives here, not in the registry.** The registry's `tool_catalog`
-  holds owner and description, not a scope mapping. When that column exists, this table reads it.
+- **The grant signature is re-verified only if you give the runner a verifier.** Pass
+  `grant_verifier=` and `verify_grant` runs on every tool call, with the tool name as the audience;
+  leave it out and the run span records `grant.signature_per_call=false` instead of pretending.
+- **`required_scopes` for a tool lives in the MCP lock file, not in the registry.** The registry's
+  `tool_catalog` holds owner and description, not a scope mapping or a schema hash. When that exists,
+  the lock is generated from it.
 - **Attestation records *which version ran*, not whether it succeeded.** Outcome lives in spans, not
   in the audit ledger — high-volume, low-signal data does not belong in an append-only table.
 - **No price table for a model means no run.** `ModelUnpriced` is raised rather than letting the
   budget silently measure zero.
+
+## MCP tools: approve the schema, not just the name
+
+A registry approves the *name* `kb.search`. In MCP the name survives a schema change: the same tool
+can add a `tenant` parameter after approval and quietly become a different tool. The runner closes
+that gap with a lock file (`mcp.lock.json`) that pins each tool's canonical schema hash and the scopes
+it needs. Drift — changed schema, removed tool, or a different endpoint — stops the agent before it
+has any tools at all.
+
+```bash
+agent-runner mcp-lock   --server kb --command "python mcp_server.py" \
+                        --scope kb.search=kb:read --out mcp.lock.json
+agent-runner mcp-verify --server kb --command "python mcp_server.py"
+```
+
+```
+▸ 3. The server ships a schema change after approval (rug-pull)
+  · kb.search    CHANGED
+  · kb.article   same
+▸ 4. The same agent now refuses to start
+  ✓ refused: MCP tool kb/kb.search drifted: approved sha256:2db5826642ab… but live schema hashes to sha256:31fa4686614f…
+
+Done: approve → run through MCP → schema drifts → run refused.
+```
+
+Run it: `uv run python examples/mcp_demo.py` (real subprocess MCP server over stdio, no network).
+
+Tool calls go through `McpSession.call_tool`, so scopes, spans and the budget meter behave exactly
+as they do for local handlers. HTTP JSON-RPC servers work the same way via `HttpTransport`.
+
+## Telemetry
+
+Every span is a dict; pass a sink and they leave the process:
+
+```python
+from agent_runner import otel_sink
+
+runner = AgentRunner(..., telemetry=Telemetry(sink=otel_sink("claim-triage")))  # needs [otel] extra
+runner = AgentRunner(..., telemetry=Telemetry(sink=lambda span: log.info(json.dumps(span))))
+```
 
 ## Usage
 
@@ -145,7 +187,7 @@ from the database. Captured output, 2026-12-03:
   · agent_registry_runtime_coverage_ratio{tenant="acme"} 1.0000
 ```
 
-Status: 15 tests, 95% line coverage, `ruff` and `mypy` clean.
+Status: 34 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
 
 ## Layout
 
@@ -156,6 +198,9 @@ src/agent_runner/
   budget.py      cost metering, stall guard
   tools.py       ToolSpec / ToolRegistry (handler + required scopes)
   model.py       ModelClient protocol, FakeModel, OpenAICompatModel
+  mcp.py         MCP gateway: transports, schema hashes, lock file, drift refusal
+  cli.py         agent-runner mcp-lock / mcp-verify (the CI path)
+  otel.py        optional OTel sink
   telemetry.py   spans (JSON-ready, sink-able)
   pricing.py     USD per 1M tokens, fail-closed on unknown models
 ```

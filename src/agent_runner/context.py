@@ -12,7 +12,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from agent_registry.grants import GrantError, verify_grant
 from agent_registry.manifest import AgentManifest
+from agent_registry.signers import Signer
 
 from .budget import BudgetMeter
 from .errors import GrantRejected, ToolNotAllowed, ToolScopeDenied
@@ -38,6 +40,8 @@ class RunContext:
     tool_calls: int = 0
     strict_tool_calls: bool = True
     now: Any = field(default=lambda: datetime.now(UTC))
+    grant_token: str | None = None
+    grant_verifier: Signer | None = None
 
     @property
     def allowed_tools(self) -> tuple[str, ...]:
@@ -102,19 +106,23 @@ class RunContext:
             raise ToolNotAllowed(f"tool {name!r} is listed in the manifest but not registered")
 
         # Grant uzun süren bir görevde ölebilir: her çağrıda tazeliği kontrol edilir.
-        self._require_live_grant()
+        self._require_live_grant(name)
         missing = sorted(set(spec.required_scopes) - set(self.scopes))
         if missing:
             raise ToolScopeDenied(f"tool {name!r} needs scopes the grant lacks: {missing}")
 
-        with self.telemetry.span("tool.call", self.run_id, **{"tool.name": name}) as span:
+        with self.telemetry.span(
+            "tool.call",
+            self.run_id,
+            **{"tool.name": name, "grant.signature_per_call": self._verifies_signature},
+        ) as span:
             result = spec.handler(args or {})
             span.attributes["tool.result_type"] = type(result).__name__
         self.tool_calls += 1
         self.budget.check_stall()
         return result
 
-    def _require_live_grant(self) -> None:
+    def _require_live_grant(self, audience: str | None = None) -> None:
         raw = self.grant.get("expires_at")
         if not raw:
             raise GrantRejected("grant carries no expiry")
@@ -126,3 +134,18 @@ class RunContext:
             expires_at = expires_at.replace(tzinfo=UTC)
         if expires_at <= self.now():
             raise GrantRejected(f"grant expired at {expires_at.isoformat()}")
+
+        # İmza her çağrıda yeniden doğrulanır: token görev sırasında değiştirilmiş
+        # ya da başka bir ajanın grant'i olabilir. Verifier yoksa bunu sessizce
+        # atlamak yerine span'a yazıyoruz (signature_per_call=false).
+        verifier = self.grant_verifier
+        token = self.grant_token
+        if verifier is not None and token is not None:
+            try:
+                verify_grant(token, verifier, audience=audience)
+            except GrantError as exc:
+                raise GrantRejected(f"grant signature rejected: {exc}") from exc
+
+    @property
+    def _verifies_signature(self) -> bool:
+        return self.grant_verifier is not None and self.grant_token is not None

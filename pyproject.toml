@@ -20,7 +20,14 @@ dev = [
     "pytest-cov>=5.0",
     "ruff>=0.7",
     "mypy>=1.13",
+    "opentelemetry-sdk>=1.29",
 ]
+
+[project.optional-dependencies]
+otel = ["opentelemetry-sdk>=1.29"]
+
+[project.scripts]
+agent-runner = "agent_runner.cli:main"
 
 [build-system]
 requires = ["hatchling"]
