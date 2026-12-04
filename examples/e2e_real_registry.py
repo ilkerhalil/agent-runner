@@ -93,7 +93,7 @@ def main() -> int:
 
     step("0. schema (migrations applied, idempotent)")
     init = subprocess.run(
-        ["uv", "run", "--project", str(FRAMEWORK_ROOT), "agent-registry", "init-db"],
+        ["uv", "run", "--project", str(FRAMEWORK_ROOT), "docket", "init-db"],
         cwd=FRAMEWORK_ROOT,
         env=env,
         capture_output=True,
@@ -113,7 +113,7 @@ def main() -> int:
             "run",
             "--project",
             str(FRAMEWORK_ROOT),
-            "agent-registry",
+            "docket",
             "serve",
             "--host",
             "127.0.0.1",
