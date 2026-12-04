@@ -97,7 +97,7 @@ def cmd_mcp_verify(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="agent-runner",
+        prog="docket-runner",
         description="Run agents under a signed manifest; approve MCP tool schemas.",
     )
     sub = parser.add_subparsers(dest="command", required=True)

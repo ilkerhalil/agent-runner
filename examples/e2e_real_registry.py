@@ -248,10 +248,10 @@ def main() -> int:
         ok(f"active in {body.get('env', 'prod')}")
 
         step("6. runner: resolve → grant → model → tools → attest")
-        from agent_registry_sdk.runtime import AgentRuntime  # noqa: PLC0415
-        from agent_registry_sdk.signers import HmacSigner  # noqa: PLC0415
+        from docket.runtime import AgentRuntime  # noqa: PLC0415
+        from docket.signers import HmacSigner  # noqa: PLC0415
 
-        from agent_runner import (  # noqa: PLC0415
+        from docket_runner import (  # noqa: PLC0415
             AgentRunner,
             FakeModel,
             ModelResponse,
@@ -260,7 +260,7 @@ def main() -> int:
             ToolSpec,
             Usage,
         )
-        from agent_runner.model import ToolCall  # noqa: PLC0415
+        from docket_runner.model import ToolCall  # noqa: PLC0415
 
         runtime = AgentRuntime(
             base_url=base,

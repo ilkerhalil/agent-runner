@@ -9,7 +9,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from agent_runner.otel import otel_sink
+from docket_runner.otel import otel_sink
 
 
 def test_span_reaches_an_otel_exporter() -> None:
@@ -18,7 +18,7 @@ def test_span_reaches_an_otel_exporter() -> None:
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     trace.set_tracer_provider(provider)
 
-    sink: Any = otel_sink(service_name="agent-runner-test")
+    sink: Any = otel_sink(service_name="docket-runner-test")
     sink(
         {
             "name": "tool.call",

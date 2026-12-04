@@ -1,4 +1,4 @@
-# agent-runner
+# docket-runner
 
 **The half of the registry contract that runs.**
 
@@ -63,11 +63,11 @@ curl -sS -X PUT http://127.0.0.1:8100/v1/catalogs/tools/kb.search \
   -d '{"owner":"platform","schema_hash":"sha256:2db5…","required_scopes":["kb:read"]}'
 
 # 2. CI writes the lock from the live server, checked against that approval
-REGISTRY_API_KEY=$PUB_KEY agent-runner mcp-lock --server kb \
+REGISTRY_API_KEY=$PUB_KEY docket-runner mcp-lock --server kb \
   --command "python mcp_server.py" --registry http://127.0.0.1:8100 --out mcp.lock.json
 
 # 3. every build verifies the live schema still matches the lock
-agent-runner mcp-verify --server kb --command "python mcp_server.py"
+docket-runner mcp-verify --server kb --command "python mcp_server.py"
 ```
 
 Approval has two homes on purpose: the registry holds the decision (with an audit entry and an
@@ -107,7 +107,7 @@ journal = RunJournal("runs.jsonl", redact=lambda row: {**row, "task": {"text": "
 Every span is a dict; pass a sink and they leave the process:
 
 ```python
-from agent_runner import otel_sink
+from docket_runner import otel_sink
 
 runner = AgentRunner(..., telemetry=Telemetry(sink=otel_sink("claim-triage")))  # needs [otel] extra
 runner = AgentRunner(..., telemetry=Telemetry(sink=lambda span: log.info(json.dumps(span))))
@@ -117,7 +117,7 @@ runner = AgentRunner(..., telemetry=Telemetry(sink=lambda span: log.info(json.du
 
 ```python
 from agent_registry.runtime import AgentRuntime
-from agent_runner import AgentRunner, FakeModel, ToolRegistry, ToolSpec, Usage
+from docket_runner import AgentRunner, FakeModel, ToolRegistry, ToolSpec, Usage
 
 runtime = AgentRuntime(
     base_url="http://127.0.0.1:8100",
@@ -217,14 +217,14 @@ Status: 42 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all thr
 ## Layout
 
 ```
-src/agent_runner/
+src/docket_runner/
   runner.py      AgentRunner.run: resolve → grant → budget → handler → attest
   context.py     RunContext: the two choke points (complete, call_tool)
   budget.py      cost metering, stall guard
   tools.py       ToolSpec / ToolRegistry (handler + required scopes)
   model.py       ModelClient protocol, FakeModel, OpenAICompatModel
   mcp.py         MCP gateway: transports, schema hashes, lock file, drift refusal
-  cli.py         agent-runner mcp-lock / mcp-verify (the CI path)
+  cli.py         docket-runner mcp-lock / mcp-verify (the CI path)
   otel.py        optional OTel sink
   telemetry.py   spans (JSON-ready, sink-able)
   pricing.py     USD per 1M tokens, fail-closed on unknown models
@@ -235,10 +235,9 @@ Tests start a fake registry over real HTTP: same signing payload, same HMAC, sam
 
 ## PyPI
 
-Bu dağıtım adı PyPI'da **başkasına ait**: `agent-runner 0.2.0`. `publish.yml` aynı sürüm yayındaysa
-erken durur. Boş alternatif set: `sicil-runner` (önce `sicil-sdk`). İsim değişirse: `pyproject.toml`
-içindeki `name` ve `agent-registry-sdk>=0.1.0,<0.2` bağımlılığı, ardından PyPI'da pending publisher
-(workflow `publish.yml`, environment `pypi`).
+Distribution name: **`docket-runner`** (import `docket_runner`), free on PyPI. Depends on
+`docket-sdk>=0.1.0,<0.2` and installs no server dependency (no FastAPI, no psycopg).
 
-Yükleme OIDC ile yapılır; repoda token yok.
+Publishing is OIDC-only: `publish.yml` runs on a `v*` tag with `environment: pypi`, and its preflight
+stops early — with the owner's name — when that version already exists. No token in the repo.
 

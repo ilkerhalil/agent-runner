@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from agent_runner import AgentRunner, FakeModel, ModelResponse, RunContext, Usage
-from agent_runner.errors import ToolNotAllowed
-from agent_runner.journal import RunJournal
+from docket_runner import AgentRunner, FakeModel, ModelResponse, RunContext, Usage
+from docket_runner.errors import ToolNotAllowed
+from docket_runner.journal import RunJournal
 
 
 def test_journal_records_task_output_and_cost(registry, runtime, tools, tmp_path: Path) -> None:

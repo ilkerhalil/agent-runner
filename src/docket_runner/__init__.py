@@ -1,4 +1,4 @@
-"""agent-runner: imzalı manifest ve canlı grant altında ajan çalıştırma.
+"""docket-runner: imzalı manifest ve canlı grant altında ajan çalıştırma.
 
 Registry neyin çalışabileceğini söyler; runner çalışan şeyin söyleneni yaptığını
 zorlar. Aradaki fark manifestte yazıp hiç ölçülmeyen alanlardır: bütçe, kapsam,

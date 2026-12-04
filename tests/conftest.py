@@ -6,10 +6,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from agent_registry_sdk.runtime import AgentRuntime
-from agent_registry_sdk.signers import HmacSigner
+from docket.runtime import AgentRuntime
+from docket.signers import HmacSigner
 
-from agent_runner import ToolRegistry, ToolSpec
+from docket_runner import ToolRegistry, ToolSpec
 from tests.fake_registry import GRANT_KEY, SIGNING_KEY, TENANT, FakeRegistry
 
 

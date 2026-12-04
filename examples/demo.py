@@ -15,9 +15,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from agent_registry_sdk.signers import HmacSigner  # noqa: E402
+from docket.signers import HmacSigner  # noqa: E402
 
-from agent_runner import (  # noqa: E402
+from docket_runner import (  # noqa: E402
     AgentRunner,
     BudgetExceeded,
     FakeModel,
@@ -29,7 +29,7 @@ from agent_runner import (  # noqa: E402
     ToolSpec,
     Usage,
 )
-from agent_runner.model import ToolCall  # noqa: E402
+from docket_runner.model import ToolCall  # noqa: E402
 from tests.fake_registry import GRANT_KEY, SIGNING_KEY, TENANT, FakeRegistry  # noqa: E402
 
 
@@ -46,7 +46,7 @@ def detail(msg: str) -> None:
 
 
 def build_runtime(fake: FakeRegistry, cache_dir: Path):
-    from agent_registry_sdk.runtime import AgentRuntime
+    from docket.runtime import AgentRuntime
 
     return AgentRuntime(
         base_url=fake.base_url,

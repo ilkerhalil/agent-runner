@@ -1,5 +1,5 @@
 [project]
-name = "agent-runner"
+name = "docket-runner"
 version = "0.1.0"
 description = "Execution runtime: runs an agent only under a verified manifest and a live grant"
 readme = "README.md"
@@ -8,11 +8,11 @@ authors = [{ name = "İlker Halil Türer" }]
 requires-python = ">=3.12"
 keywords = ["agents", "runtime", "enforcement", "llm", "governance"]
 dependencies = [
-    "agent-registry-sdk>=0.1.0,<0.2",
+    "docket-sdk>=0.1.0,<0.2",
 ]
 
 [tool.uv.sources]
-agent-registry-sdk = { path = "../agent-registry-sdk", editable = true }
+docket-sdk = { path = "../agent-registry-sdk", editable = true }
 
 [dependency-groups]
 dev = [
@@ -27,14 +27,14 @@ dev = [
 otel = ["opentelemetry-sdk>=1.29"]
 
 [project.scripts]
-agent-runner = "agent_runner.cli:main"
+docket-runner = "docket_runner.cli:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/agent_runner"]
+packages = ["src/docket_runner"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

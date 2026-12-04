@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from agent_runner import OpenAICompatModel, Usage
+from docket_runner import OpenAICompatModel, Usage
 
 
 @pytest.fixture

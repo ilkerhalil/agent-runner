@@ -16,9 +16,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from agent_registry_sdk.signers import HmacSigner  # noqa: E402
+from docket.signers import HmacSigner  # noqa: E402
 
-from agent_runner import (  # noqa: E402
+from docket_runner import (  # noqa: E402
     AgentRunner,
     FakeModel,
     McpGateway,
@@ -30,7 +30,7 @@ from agent_runner import (  # noqa: E402
     ToolDriftDetected,
     Usage,
 )
-from agent_runner.model import ToolCall  # noqa: E402
+from docket_runner.model import ToolCall  # noqa: E402
 from tests.fake_registry import GRANT_KEY, SIGNING_KEY, TENANT, FakeRegistry  # noqa: E402
 
 SERVER = [sys.executable, str(ROOT / "examples" / "mcp_kb_server.py")]
@@ -55,7 +55,7 @@ def session(*, drift: bool = False) -> McpSession:
 
 
 def main() -> int:
-    from agent_registry_sdk.runtime import AgentRuntime
+    from docket.runtime import AgentRuntime
 
     registry = FakeRegistry().start()
     try:

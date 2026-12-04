@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from agent_runner.cli import main
-from agent_runner.mcp import McpLock
+from docket_runner.cli import main
+from docket_runner.mcp import McpLock
 from tests.fake_registry import FakeRegistry
 from tests.test_mcp import session
 
@@ -89,7 +89,7 @@ def test_lock_merges_servers_unless_replace_is_given(lock_file: Path) -> None:
 
 
 def test_scope_argument_requires_an_equals_sign(lock_file: Path) -> None:
-    from agent_runner.cli import _scopes
+    from docket_runner.cli import _scopes
 
     with pytest.raises(SystemExit):
         _scopes(["kb.search"])

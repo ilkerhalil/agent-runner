@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from agent_runner import AgentRunner, FakeModel, ModelResponse, Usage
-from agent_runner.errors import ToolNotAllowed
+from docket_runner import AgentRunner, FakeModel, ModelResponse, Usage
+from docket_runner.errors import ToolNotAllowed
 
 
 def test_successful_run_attests_outcome_ok_with_cost(registry, runtime, tools) -> None:

@@ -204,7 +204,7 @@ class McpSession:
         self,
         transport: Transport,
         *,
-        client_name: str = "agent-runner",
+        client_name: str = "docket-runner",
         client_version: str = "0.1.0",
     ) -> None:
         self.transport = transport

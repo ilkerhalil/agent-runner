@@ -11,11 +11,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from agent_registry_sdk.signers import HmacSigner
+from docket.signers import HmacSigner
 
-from agent_runner import AgentRunner, FakeModel, ModelResponse, RunContext, Usage
-from agent_runner.errors import ToolDriftDetected
-from agent_runner.mcp import (
+from docket_runner import AgentRunner, FakeModel, ModelResponse, RunContext, Usage
+from docket_runner.errors import ToolDriftDetected
+from docket_runner.mcp import (
     HttpTransport,
     McpGateway,
     McpLock,
@@ -25,7 +25,7 @@ from agent_runner.mcp import (
     canonical_schema,
     verify_lock,
 )
-from agent_runner.model import ToolCall
+from docket_runner.model import ToolCall
 from tests.conftest import make_runtime
 from tests.fake_registry import GRANT_KEY, FakeRegistry, make_manifest
 
@@ -37,7 +37,7 @@ def session(*, drift: bool = False) -> McpSession:
         [sys.executable, str(SERVER)],
         env={"FAKE_MCP_DRIFT": "1"} if drift else {},
     )
-    return McpSession(transport, client_name="agent-runner-tests")
+    return McpSession(transport, client_name="docket-runner-tests")
 
 
 def approved_lock(scopes: dict[str, list[str]] | None = None) -> McpLock:

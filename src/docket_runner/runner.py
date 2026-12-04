@@ -21,9 +21,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from agent_registry_sdk.manifest import AgentManifest
-from agent_registry_sdk.runtime import AgentRuntime, ResolutionError, ResolvedAgent
-from agent_registry_sdk.signers import Signer
+from docket.manifest import AgentManifest
+from docket.runtime import AgentRuntime, ResolutionError, ResolvedAgent
+from docket.signers import Signer
 
 from .budget import BudgetMeter
 from .context import RunContext

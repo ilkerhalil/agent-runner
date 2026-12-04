@@ -39,4 +39,4 @@ jobs:
 
       - name: Test
         working-directory: runner
-        run: uv run pytest --cov=src/agent_runner --cov-fail-under=90 --cov-report=term-missing
+        run: uv run pytest --cov=src/docket_runner --cov-fail-under=90 --cov-report=term-missing

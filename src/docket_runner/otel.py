@@ -15,7 +15,7 @@ from typing import Any
 
 
 def otel_sink(
-    service_name: str = "agent-runner", tracer_name: str = "agent_runner"
+    service_name: str = "docket-runner", tracer_name: str = "docket_runner"
 ) -> Callable[[dict[str, Any]], None]:
     """Bir span sözlüğünü OTel span'ı olarak yayımlayan sink döndürür."""
     from opentelemetry import trace  # noqa: PLC0415 - opsiyonel bağımlılık

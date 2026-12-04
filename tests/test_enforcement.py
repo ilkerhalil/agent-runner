@@ -11,9 +11,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from agent_registry_sdk.signers import HmacSigner
+from docket.signers import HmacSigner
 
-from agent_runner import (
+from docket_runner import (
     AgentRunner,
     BudgetExceeded,
     BudgetMeter,
@@ -29,7 +29,7 @@ from agent_runner import (
     ToolScopeDenied,
     Usage,
 )
-from agent_runner.model import ToolCall
+from docket_runner.model import ToolCall
 from tests.conftest import MovableClock, make_runtime
 from tests.fake_registry import GRANT_KEY, FakeRegistry, make_manifest
 
@@ -327,7 +327,7 @@ def test_attestation_outage_does_not_hide_the_result(
 def test_tool_scope_the_grant_lacks_is_denied(
     registry: FakeRegistry, runtime: Any, tool_calls: Any
 ) -> None:
-    from agent_runner import ToolRegistry, ToolSpec
+    from docket_runner import ToolRegistry, ToolSpec
 
     tools = ToolRegistry(
         [
@@ -392,8 +392,8 @@ def test_forged_grant_token_is_rejected_at_dispatch(
     """İmza resolve'ta değil, çağrı anında da doğrulanır: sahte token iş görmez."""
     from datetime import UTC, datetime, timedelta
 
-    from agent_registry_sdk.grants import issue_grant
-    from agent_registry_sdk.signers import HmacSigner
+    from docket.grants import issue_grant
+    from docket.signers import HmacSigner
 
     forged = issue_grant(
         signer=HmacSigner("attacker-key"),
