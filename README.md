@@ -121,7 +121,7 @@ uv build --no-sources && uv pip install dist/*.whl
 ```
 
 Once the trusted publisher exists, this becomes `pip install docket-runner`. It depends on
-`docket-sdk only: no FastAPI, no psycopg, no server`.
+`docket-sdk` only: no FastAPI, no psycopg, no server.
 
 ## Usage
 
