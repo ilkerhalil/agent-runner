@@ -94,7 +94,7 @@ as they do for local handlers. HTTP JSON-RPC servers work the same way via `Http
 ## Run journal: production runs become eval candidates
 
 `AgentRunner(..., journal=RunJournal("runs.jsonl"))` writes one line per run — task, output, status,
-cost, version — and `evalkit import-traces` turns it into a dataset draft. A failed run lands with
+cost, version — and `docket-evalkit import-traces` turns it into a dataset draft. A failed run lands with
 `status: "error"` and no output, so it can never be mistaken for a passing case. The journal is off by
 default because it stores task text; `redact=` runs before the line is written.
 
@@ -113,10 +113,20 @@ runner = AgentRunner(..., telemetry=Telemetry(sink=otel_sink("claim-triage")))  
 runner = AgentRunner(..., telemetry=Telemetry(sink=lambda span: log.info(json.dumps(span))))
 ```
 
+## Install
+
+```bash
+# not on PyPI yet: build the wheel from this repo
+uv build --no-sources && uv pip install dist/*.whl
+```
+
+Once the trusted publisher exists, this becomes `pip install docket-runner`. It depends on
+`docket-sdk only: no FastAPI, no psycopg, no server`.
+
 ## Usage
 
 ```python
-from agent_registry.runtime import AgentRuntime
+from docket import AgentRuntime, HmacSigner
 from docket_runner import AgentRunner, FakeModel, ToolRegistry, ToolSpec, Usage
 
 runtime = AgentRuntime(
@@ -212,7 +222,7 @@ from the database. Captured output, 2026-12-03:
   · agent_registry_runtime_coverage_ratio{tenant="acme"} 1.0000
 ```
 
-Status: 42 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
+Status: 44 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
 
 ## Layout
 
@@ -235,7 +245,8 @@ Tests start a fake registry over real HTTP: same signing payload, same HMAC, sam
 
 ## PyPI
 
-Distribution name: **`docket-runner`** (import `docket_runner`), free on PyPI. Depends on
+Distribution name: **`docket-runner`** (import `docket_runner`); the name is unclaimed on PyPI and
+nothing is uploaded yet. Depends on
 `docket-sdk>=0.1.0,<0.2` and installs no server dependency (no FastAPI, no psycopg).
 
 Publishing is OIDC-only: `publish.yml` runs on a `v*` tag with `environment: pypi`, and its preflight
