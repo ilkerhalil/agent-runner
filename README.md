@@ -222,7 +222,39 @@ from the database. Captured output, 2026-12-03:
   · agent_registry_runtime_coverage_ratio{tenant="acme"} 1.0000
 ```
 
-Status: 44 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
+Status: 47 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
+
+## Stopping a running agent, measured
+
+`:freeze` on the registry is only half a guarantee; the other half is that a process already
+mid-run stops. `examples/e2e_freeze.py` proves the pair and prints the number it measured:
+
+```
+▸ 2. run starts (steps of 200 ms, TTL 2.0 s)
+  ✓ run is working: 3 steps completed
+
+▸ 3. operator freezes the agent (HTTP, security role)
+  ✓ frozen · cursor 5 · reason recorded
+  ✓ resolve now 423 agent_frozen · yeni koşu başlamaz
+
+▸ 4. measured
+  · error_code agent_frozen
+  · freeze → abort: 1592 ms (TTL 2000 ms)
+  · steps completed before the abort: 10
+
+▸ 5. the abort is in the ledger, not just in the log
+  · attestation: outcome=aborted error_code=agent_frozen v2.0.8174
+```
+
+Three consecutive runs: **1592, 1589, 1593 ms** to stop, 200 ms per step. The bound is the SDK's
+revocation cache TTL (2 s default), not the grant lifetime: `RunContext.complete()` and `call_tool()`
+check the cached answer before every step, so the worst case is one TTL window plus the current step.
+
+- A frozen run is attested as `outcome=aborted`, `error_code=agent_frozen` — an abort, not an error
+  to be triaged, and it never becomes an eval case.
+- If the registry is unreachable for longer than `revocation_max_stale_seconds` (30 s) the run aborts
+  rather than assume it is allowed: fail-closed, like an unverifiable manifest.
+- `:unfreeze` is another event on the same cursor; no restart, no redeploy.
 
 ## Layout
 
