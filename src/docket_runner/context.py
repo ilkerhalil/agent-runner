@@ -43,6 +43,8 @@ class RunContext:
     now: Any = field(default=lambda: datetime.now(UTC))
     grant_token: str | None = None
     grant_verifier: Signer | None = None
+    # Dondurma kontrolü: her model/araç çağrısından önce sorulur (TTL'li önbellek SDK'da).
+    runtime: Any = None
 
     @property
     def allowed_tools(self) -> tuple[str, ...]:
@@ -57,8 +59,15 @@ class RunContext:
     def say(self, role: str, content: str) -> None:
         self.messages.append({"role": role, "content": content})
 
+    def _guard_freeze(self) -> None:
+        """Ajan dondurulduysa koşu burada biter: her adımda, ağ turu olmadan (TTL'li)."""
+        if self.runtime is None:
+            return
+        self.runtime.assert_not_frozen(self.agent)
+
     def complete(self, messages: Sequence[dict[str, Any]] | None = None) -> ModelResponse:
         """Bütçeyi ölçen model çağrısı. Sınır aşılırsa görev burada kesilir."""
+        self._guard_freeze()
         self.budget.assert_can_start()
         payload = list(messages) if messages is not None else list(self.messages)
         offered = self.tools.model_tools(self.allowed_tools)
@@ -100,6 +109,7 @@ class RunContext:
 
     def call_tool(self, name: str, args: dict[str, Any] | None = None) -> Any:
         """İzin verilmeyen araç handler'a hiç ulaşmaz."""
+        self._guard_freeze()
         if name not in self.allowed_tools:
             raise ToolNotAllowed(f"tool {name!r} is not listed in manifest.tools")
         spec = self.tools.get(name)

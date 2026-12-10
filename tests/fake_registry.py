@@ -63,6 +63,8 @@ class FakeRegistry:
     attestations: list[dict[str, Any]] = field(default_factory=list)
     catalog_tools: list[dict[str, Any]] = field(default_factory=list)
     catalog_requests: list[str] = field(default_factory=list)
+    revocations: list[dict[str, Any]] = field(default_factory=list)
+    revocation_requests: list[str] = field(default_factory=list)
     _server: ThreadingHTTPServer | None = None
     _thread: threading.Thread | None = None
 
@@ -138,6 +140,13 @@ class FakeRegistry:
                     return
                 if "/resolve" in self.path:
                     self._reply(200, registry.envelope())
+                    return
+                if "/v1/revocations" in self.path:
+                    registry.revocation_requests.append(self.path)
+                    self._reply(
+                        200,
+                        {"cursor": len(registry.revocations), "changes": registry.revocations},
+                    )
                     return
                 if "/v1/catalogs/tools" in self.path:
                     registry.catalog_requests.append(self.path)

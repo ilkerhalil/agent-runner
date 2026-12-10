@@ -131,6 +131,7 @@ class AgentRunner:
             now=self.now,
             grant_token=resolved.grant_token,
             grant_verifier=self.grant_verifier,
+            runtime=self.runtime,
         )
         result = RunResult(
             run_id=run_id,
@@ -186,7 +187,13 @@ class AgentRunner:
                             resolved,
                             result,
                             span,
-                            outcome="ok" if failure is None else "error",
+                            outcome=(
+                                "ok"
+                                if failure is None
+                                else "aborted"
+                                if failure_code == "agent_frozen"
+                                else "error"
+                            ),
                             error_code=failure_code,
                         )
                     if self.journal is not None:
