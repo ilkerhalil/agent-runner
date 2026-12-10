@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 from docket import AgentFrozen
-from docket_runner import AgentRunner, FakeModel, ModelResponse, RunContext, Usage
 
+from docket_runner import AgentRunner, FakeModel, ModelResponse, RunContext, Usage
 from tests.fake_registry import TENANT, FakeRegistry
 
 
@@ -26,9 +26,7 @@ def test_a_freeze_stops_the_run_before_the_next_model_call(
     registry: FakeRegistry, runtime: Any, tools: Any
 ) -> None:
     runtime.revocation_ttl_seconds = 0.0  # her adımda sor: ölçülen süre TTL'e bağlı kalmasın
-    model = FakeModel(
-        [ModelResponse(text="done", usage=Usage(10, 5))] * 2, name="fake-small"
-    )
+    model = FakeModel([ModelResponse(text="done", usage=Usage(10, 5))] * 2, name="fake-small")
     runner = AgentRunner(runtime=runtime, tools=tools, model=model)
 
     def handler(ctx: RunContext) -> str:
@@ -64,9 +62,7 @@ def test_the_abort_is_attested_as_aborted_not_as_an_error(
     registry: FakeRegistry, runtime: Any, tools: Any
 ) -> None:
     runtime.revocation_ttl_seconds = 0.0
-    model = FakeModel(
-        [ModelResponse(text="done", usage=Usage(10, 5))] * 2, name="fake-small"
-    )
+    model = FakeModel([ModelResponse(text="done", usage=Usage(10, 5))] * 2, name="fake-small")
     runner = AgentRunner(runtime=runtime, tools=tools, model=model)
 
     def handler(ctx: RunContext) -> str:
