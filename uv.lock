@@ -359,7 +359,7 @@ wheels = [
 
 [[package]]
 name = "docket-runner"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "." }
 dependencies = [
     { name = "docket-sdk" },
@@ -397,7 +397,7 @@ dev = [
 
 [[package]]
 name = "docket-sdk"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "../agent-registry-sdk" }
 dependencies = [
     { name = "cryptography" },

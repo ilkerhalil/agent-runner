@@ -119,7 +119,7 @@ runner = AgentRunner(..., telemetry=Telemetry(sink=lambda span: log.info(json.du
 pip install docket-runner
 ```
 
-`0.1.0` is on PyPI, published by tag from this repository. It depends on
+`0.1.1` is on PyPI, published by tag from this repository. It depends on
 `docket-sdk` only: no FastAPI, no psycopg, no server.
 
 ## Usage

@@ -1,18 +1,34 @@
 [project]
 name = "docket-runner"
-version = "0.1.0"
+version = "0.1.1"
 description = "Execution runtime: runs an agent only under a verified manifest and a live grant"
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "İlker Halil Türer" }]
 requires-python = ">=3.12"
 keywords = ["agents", "runtime", "enforcement", "llm", "governance"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
 dependencies = [
     "docket-sdk>=0.1.0,<0.2",
 ]
 
 [tool.uv.sources]
 docket-sdk = { path = "../agent-registry-sdk", editable = true }
+
+[project.urls]
+Homepage = "https://ilkerhalil.github.io/agentic-framework-talk/"
+Repository = "https://github.com/ilkerhalil/agent-runner"
+Documentation = "https://github.com/ilkerhalil/agent-runner#readme"
+Issues = "https://github.com/ilkerhalil/agent-runner/issues"
+Changelog = "https://github.com/ilkerhalil/agent-runner/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
