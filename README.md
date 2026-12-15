@@ -116,11 +116,10 @@ runner = AgentRunner(..., telemetry=Telemetry(sink=lambda span: log.info(json.du
 ## Install
 
 ```bash
-# not on PyPI yet: build the wheel from this repo
-uv build --no-sources && uv pip install dist/*.whl
+pip install docket-runner
 ```
 
-Once the trusted publisher exists, this becomes `pip install docket-runner`. It depends on
+`0.1.0` is on PyPI, published by tag from this repository. It depends on
 `docket-sdk` only: no FastAPI, no psycopg, no server.
 
 ## Usage
@@ -277,8 +276,8 @@ Tests start a fake registry over real HTTP: same signing payload, same HMAC, sam
 
 ## PyPI
 
-Distribution name: **`docket-runner`** (import `docket_runner`); the name is unclaimed on PyPI and
-nothing is uploaded yet. Depends on
+Distribution name: **`docket-runner`** (import `docket_runner`); `0.1.0` is on the index, published
+by tag from this repository. Depends on
 `docket-sdk>=0.1.0,<0.2` and installs no server dependency (no FastAPI, no psycopg).
 
 Publishing is OIDC-only: `publish.yml` runs on a `v*` tag with `environment: pypi`, and its preflight
