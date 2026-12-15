@@ -9,12 +9,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: runner
 
       # The dependency is a path source during development; in CI it is the public repo.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: ilkerhalil/agent-registry-sdk
           path: agent-registry-sdk
