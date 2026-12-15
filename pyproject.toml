@@ -73,3 +73,8 @@ disallow_untyped_defs = true
 [[tool.mypy.overrides]]
 module = "agent_registry.*"
 ignore_missing_imports = true
+
+[tool.coverage.run]
+# `__main__.py` yalnız `python -m docket_runner` için bir shim; içeriği CLI'da test
+# ediliyor ama ayrı süreçte koştuğu için satır kapsamı burada ölçülemiyor.
+omit = ["*/__main__.py"]

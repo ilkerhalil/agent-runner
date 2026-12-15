@@ -53,6 +53,58 @@ def fetch_tool_catalog(
     return {entry["name"]: entry for entry in tools if isinstance(entry, dict) and "name" in entry}
 
 
+def report_observation(
+    base_url: str,
+    api_key: str,
+    tool: str,
+    schema_hash: str,
+    *,
+    server: str | None = None,
+    fingerprint: str | None = None,
+    tenant: str | None = None,
+    timeout: float = 5.0,
+) -> dict[str, Any]:
+    """`POST /v1/catalogs/tools/{tool}/observations` — okunan şemayı registry'ye bildirir.
+
+    Bu bir *kanıt* gönderimidir, karar değil: registry onayla karşılaştırır, `drifted`
+    döner ve drift'i audit olayı olarak yazar. Kararı yine `approvals_from_catalog`
+    verir; gönderim başarısız olduğunda çağıran taraf uyarıp devam edebilir, çünkü
+    kilit yazımını bir telemetri hatası durdurmamalı — ama sessizce de yutulmamalı.
+    """
+    path = urllib.parse.quote(tool, safe="")
+    url = f"{base_url.rstrip('/')}/v1/catalogs/tools/{path}/observations"
+    if tenant:
+        url += "?tenant=" + urllib.parse.quote(tenant, safe="")
+    body: dict[str, Any] = {"schema_hash": schema_hash}
+    if server:
+        body["server"] = server
+    if fingerprint:
+        body["fingerprint"] = fingerprint
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode("utf-8"),
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "ignore")[:200]
+        raise CatalogError(f"registry observation {exc.code}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise CatalogError(f"registry unreachable: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise CatalogError("registry observation response is not JSON") from exc
+
+    if not isinstance(payload, dict):
+        raise CatalogError("registry observation response is not an object")
+    return payload
+
+
 def approvals_from_catalog(
     live: Sequence[McpTool],
     catalog: Mapping[str, dict[str, Any]],

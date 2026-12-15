@@ -196,3 +196,84 @@ def test_catalog_tenant_is_passed_through(lock_file: Path, monkeypatch: Any) -> 
         assert server.catalog_requests and "tenant=acme" in server.catalog_requests[0]
     finally:
         server.stop()
+
+
+# -- schema observations -----------------------------------------------------
+
+
+def test_lock_reports_every_live_schema_to_the_registry(lock_file: Path, monkeypatch: Any) -> None:
+    """Kilit yazılırken registry'ye *kanıt* da gider: ne görüldü, hangi sunucudan."""
+    server = FakeRegistry(catalog_tools=_live_tools()).start()
+    try:
+        assert _lock_with_registry(server, lock_file, monkeypatch=monkeypatch) == 0
+    finally:
+        server.stop()
+
+    reported = {item["tool"]: item for item in server.observations}
+    assert set(reported) == {"kb.search", "crm.lookup"}
+    assert reported["kb.search"]["server"] == "kb"
+    assert reported["kb.search"]["schema_hash"].startswith("sha256:")
+    assert reported["kb.search"]["fingerprint"].startswith("stdio:")
+
+
+def test_a_drifted_schema_is_reported_before_the_lock_is_refused(
+    lock_file: Path, monkeypatch: Any
+) -> None:
+    """Drift kilit yazımını düşürür; registry yine de ne görüldüğünü bilmeli."""
+    tools = _live_tools()
+    tools[0] = dict(tools[0], schema_hash="sha256:" + "b" * 64)
+    server = FakeRegistry(catalog_tools=tools).start()
+    try:
+        assert _lock_with_registry(server, lock_file, monkeypatch=monkeypatch) == 1
+    finally:
+        server.stop()
+
+    assert not lock_file.exists()
+    reported = {item["tool"]: item for item in server.observations}
+    assert reported["kb.search"]["schema_hash"] != tools[0]["schema_hash"]
+
+
+def test_no_report_leaves_the_registry_without_observations(
+    lock_file: Path, monkeypatch: Any
+) -> None:
+    """Çevrimdışı koşu: onay okunur, gözlem gönderilmez."""
+    server = FakeRegistry(catalog_tools=_live_tools()).start()
+    try:
+        code = _lock_with_registry(server, lock_file, "--no-report", monkeypatch=monkeypatch)
+    finally:
+        server.stop()
+
+    assert code == 0
+    assert server.observations == []
+
+
+def test_a_failed_report_warns_but_still_writes_the_lock(
+    lock_file: Path, monkeypatch: Any, capsys: Any
+) -> None:
+    """Gözlem telemetridir: kaybolursa kilit yine yazılır — ama sessizce değil."""
+    server = FakeRegistry(catalog_tools=_live_tools()).start()
+    server.fail_observations = True
+    try:
+        code = _lock_with_registry(server, lock_file, monkeypatch=monkeypatch)
+    finally:
+        server.stop()
+
+    assert code == 0
+    assert lock_file.exists()
+    assert "[WARN] observation" in capsys.readouterr().err
+
+
+def test_the_module_entry_point_runs_the_same_cli(tmp_path: Path) -> None:
+    """`python -m docket_runner` — konteynerde PATH'te betik olmayabilir."""
+    import subprocess
+
+    result = subprocess.run(
+        [sys.executable, "-m", "docket_runner", "mcp-lock", "--help"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert result.returncode == 0
+    assert "usage: docket-runner mcp-lock" in result.stdout
+    assert "--no-report" in result.stdout

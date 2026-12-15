@@ -70,6 +70,12 @@ REGISTRY_API_KEY=$PUB_KEY docket-runner mcp-lock --server kb \
 docket-runner mcp-verify --server kb --command "python mcp_server.py"
 ```
 
+Step 2 also *reports what it read*: before deciding, `mcp-lock --registry` posts each live tool's
+schema hash, server and fingerprint to `POST /v1/catalogs/tools/{name}/observations`. That is why a
+rug-pull shows up in the registry's audit trail even though the lock write is refused — the drift is
+evidence, and evidence should not depend on the write succeeding. A failed report is a warning on
+stderr, not a failed build; `--no-report` keeps a run fully offline.
+
 Approval has two homes on purpose: the registry holds the decision (with an audit entry and an
 owner), the lock file holds the copy the runtime reads — a runtime key cannot read catalogs, and a
 lock that only lived in the database would be invisible in review. `mcp-lock --registry` refuses to
@@ -221,7 +227,7 @@ from the database. Captured output, 2026-12-03:
   · agent_registry_runtime_coverage_ratio{tenant="acme"} 1.0000
 ```
 
-Status: 47 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
+Status: 52 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
 
 ## Stopping a running agent, measured
 

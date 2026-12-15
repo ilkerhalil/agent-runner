@@ -11,10 +11,11 @@ import argparse
 import json
 import os
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from .errors import RunnerError
-from .mcp import HttpTransport, McpLock, McpSession, StdioTransport, verify_lock
+from .mcp import HttpTransport, McpLock, McpSession, McpTool, StdioTransport, verify_lock
 
 
 def _session(args: argparse.Namespace) -> McpSession:
@@ -52,6 +53,20 @@ def cmd_mcp_lock(args: argparse.Namespace) -> int:
                 raise SystemExit(f"environment variable {key_env} is not set")
             try:
                 catalog = fetch_tool_catalog(args.registry, api_key, tenant=args.catalog_tenant)
+            except RunnerError as exc:
+                print(f"[FAIL] {getattr(exc, 'code', 'error')}: {exc}", file=sys.stderr)
+                return 1
+            # Gözlem, karardan önce: drift kilit yazımını düşürse bile registry'de kalsın.
+            if not args.no_report:
+                _report_observations(
+                    args.registry,
+                    api_key,
+                    tools,
+                    server=args.server,
+                    fingerprint=session.fingerprint,
+                    tenant=args.catalog_tenant,
+                )
+            try:
                 approved = approvals_from_catalog(
                     tools, catalog, allow_unapproved=args.allow_unapproved
                 )
@@ -77,6 +92,49 @@ def cmd_mcp_lock(args: argparse.Namespace) -> int:
     for tool in sorted(tools, key=lambda item: item.name):
         print(f"  · {tool.name} {tool.schema_hash[:19]}…")
     return 0
+
+
+def _report_observations(
+    base_url: str,
+    api_key: str,
+    tools: Sequence[McpTool],
+    *,
+    server: str | None,
+    fingerprint: str | None,
+    tenant: str | None,
+) -> None:
+    """Canlı şemaları registry'ye bildirir; başarısızlık kilit yazımını durdurmaz.
+
+    Sessiz yutmak da yanlış: "kimse bakmadı" ile "bakıldı ama bildirilemedi" ayrı
+    haller, o yüzden her hata stderr'e tek satır düşer.
+    """
+    from .catalog import report_observation
+
+    reported = drifted = failed = 0
+    for tool in tools:
+        try:
+            answer = report_observation(
+                base_url,
+                api_key,
+                tool.name,
+                tool.schema_hash,
+                server=server,
+                fingerprint=fingerprint,
+                tenant=tenant,
+            )
+        except RunnerError as exc:
+            failed += 1
+            print(f"[WARN] observation {tool.name} not recorded: {exc}", file=sys.stderr)
+            continue
+        reported += 1
+        if answer.get("drifted"):
+            drifted += 1
+            print(f"[DRIFT] {tool.name}: registry holds a different approved schema")
+    if reported:
+        suffix = f", {drifted} drifted" if drifted else ""
+        print(f"reported {reported} observation(s) to the registry{suffix}")
+    if failed and not reported:
+        print(f"[WARN] {failed} observation(s) could not be reported", file=sys.stderr)
 
 
 def cmd_mcp_verify(args: argparse.Namespace) -> int:
@@ -115,6 +173,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="env var holding a publisher/security API key (default: REGISTRY_API_KEY)",
     )
     lock.add_argument("--catalog-tenant", help="catalog tenant to read (default: key's tenant)")
+    lock.add_argument(
+        "--no-report",
+        action="store_true",
+        help="do not send schema observations to the registry (offline runs)",
+    )
     lock.add_argument(
         "--allow-unapproved",
         action="store_true",

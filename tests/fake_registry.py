@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import threading
+import urllib.parse
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -63,6 +64,8 @@ class FakeRegistry:
     attestations: list[dict[str, Any]] = field(default_factory=list)
     catalog_tools: list[dict[str, Any]] = field(default_factory=list)
     catalog_requests: list[str] = field(default_factory=list)
+    observations: list[dict[str, Any]] = field(default_factory=list)
+    fail_observations: bool = False
     revocations: list[dict[str, Any]] = field(default_factory=list)
     revocation_requests: list[str] = field(default_factory=list)
     _server: ThreadingHTTPServer | None = None
@@ -159,6 +162,29 @@ class FakeRegistry:
                 body = json.loads(self.rfile.read(length) or b"{}")
                 if registry.down:
                     self._reply(503, {"detail": "registry is down"})
+                    return
+                if "/observations" in self.path:
+                    if registry.fail_observations:
+                        self._reply(503, {"error": "unavailable", "message": "try later"})
+                        return
+                    tool = self.path.split("/v1/catalogs/tools/", 1)[-1].split("/")[0]
+                    tool = urllib.parse.unquote(tool)
+                    approved = {t.get("name"): t.get("schema_hash") for t in registry.catalog_tools}
+                    if tool not in approved:
+                        self._reply(404, {"error": "tool_not_found", "message": tool})
+                        return
+                    registry.observations.append({"tool": tool, **body, "path": self.path})
+                    hash_seen = body.get("schema_hash")
+                    drifted = bool(approved[tool]) and approved[tool] != hash_seen
+                    self._reply(
+                        201,
+                        {
+                            "tool": tool,
+                            "approved_hash": approved[tool],
+                            "observed_hash": hash_seen,
+                            "drifted": drifted,
+                        },
+                    )
                     return
                 if "/attest" in self.path:
                     registry.attestations.append(body)
