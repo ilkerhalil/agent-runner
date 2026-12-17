@@ -1,6 +1,6 @@
 [project]
 name = "docket-runner"
-version = "0.1.2"
+version = "0.1.3"
 description = "Execution runtime: runs an agent only under a verified manifest and a live grant"
 readme = "README.md"
 license = { text = "MIT" }

@@ -27,9 +27,10 @@ from docket.signers import Signer
 
 from .budget import BudgetMeter
 from .context import RunContext
-from .errors import GrantRejected, ManifestRejected, RunnerError
+from .errors import GrantRejected, ManifestRejected, RunnerError, SkillUnavailable
 from .journal import RunJournal
 from .model import ModelClient
+from .skills import SkillLibrary
 from .telemetry import Telemetry
 from .tools import ToolRegistry
 
@@ -51,6 +52,7 @@ class RunResult:
     tool_calls: int = 0
     from_cache: bool = False
     scopes: tuple[str, ...] = ()
+    skills: tuple[str, ...] = ()
     attested: bool = False
     attest_error: str | None = None
     spans: list[dict[str, Any]] = field(default_factory=list)
@@ -72,6 +74,7 @@ class AgentRunner:
         strict_tool_calls: bool = True,
         grant_verifier: Signer | None = None,
         journal: RunJournal | None = None,
+        skills: SkillLibrary | None = None,
     ) -> None:
         self.runtime = runtime
         self.tools = tools
@@ -85,6 +88,7 @@ class AgentRunner:
         self.strict_tool_calls = strict_tool_calls
         self.grant_verifier = grant_verifier
         self.journal = journal
+        self.skills = skills
 
     # -- çalıştırma ----------------------------------------------------------
 
@@ -106,6 +110,7 @@ class AgentRunner:
             raise ManifestRejected(str(exc)) from exc
 
         manifest = resolved.manifest_obj
+        declared_skills = self._require_skills(manifest)
         grant = self._require_grant(resolved, manifest)
         budget = BudgetMeter(
             manifest.model_policy.budget_usd_per_task,
@@ -132,6 +137,7 @@ class AgentRunner:
             grant_token=resolved.grant_token,
             grant_verifier=self.grant_verifier,
             runtime=self.runtime,
+            skills=self.skills,
         )
         result = RunResult(
             run_id=run_id,
@@ -143,6 +149,7 @@ class AgentRunner:
             manifest_hash=resolved.manifest_hash,
             from_cache=resolved.from_cache,
             scopes=ctx.scopes,
+            skills=declared_skills,
         )
 
         try:
@@ -157,6 +164,7 @@ class AgentRunner:
                     "agent.manifest_hash": resolved.manifest_hash,
                     "runtime.from_cache": resolved.from_cache,
                     "grant.scopes": list(ctx.scopes),
+                    "agent.skills": list(declared_skills),
                     "grant.expires_at": grant.get("expires_at"),
                 },
             ) as span:
@@ -219,6 +227,29 @@ class AgentRunner:
         return result
 
     # -- yardımcılar ---------------------------------------------------------
+
+    def _require_skills(self, manifest: AgentManifest) -> tuple[str, ...]:
+        """İlan edilen becerilerin bu deployment'ta gerçekten bulunduğunu doğrular.
+
+        Kapı "katalogda kayıtlı mı" diye sorar, bu ise "imajda var mı". İkincisi sorulmazsa ajan,
+        ilan ettiği yeteneği hiç yüklemeden koşar; trace'e "claim-brief kullandı" yazar ve kimse
+        fark etmez. Bu yüzden eksik beceri model çağrısından, grant denetiminden ve bütçe
+        ölçümünden *önce* reddedilir — hiçbir yan etki üretilmemiş olur.
+        """
+        declared = tuple(dict.fromkeys(manifest.skills or ()))
+        if not declared:
+            return ()
+        if self.skills is None:
+            raise SkillUnavailable(
+                "manifest declares skills but the runner was started without a skill library: "
+                + ", ".join(declared)
+            )
+        absent = self.skills.missing(declared)
+        if absent:
+            raise SkillUnavailable(
+                "manifest declares skills that are not in the library: " + ", ".join(absent)
+            )
+        return declared
 
     def _require_grant(self, resolved: ResolvedAgent, manifest: AgentManifest) -> dict[str, Any]:
         needs_grant = bool(manifest.data_scopes or manifest.tools)

@@ -26,6 +26,12 @@ class GrantRejected(RunnerError):
     code = "grant_rejected"
 
 
+class SkillUnavailable(RunnerError):
+    """Manifest bir beceri ilan ediyor ama paket bu deployment'ta yok ya da boş."""
+
+    code = "skill_unavailable"
+
+
 class ToolNotAllowed(RunnerError):
     """Araç manifestte yok ya da çalışma zamanına kaydedilmemiş."""
 

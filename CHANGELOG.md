@@ -2,6 +2,16 @@
 
 Both releases are published from this repository by tag (`v*`) through PyPI's trusted publisher.
 
+## 0.1.3
+
+- **The runner now reads `skills`.** It used to ignore the field entirely: the gate checked the
+  catalogue, and the deployment could still run without the capability. `AgentRunner(skills=
+  SkillLibrary(path))` verifies every declared skill exists as `<name>/SKILL.md` with non-empty
+  instructions, before the grant check and before the first model call; missing ones raise
+  `SkillUnavailable` (`skill_unavailable`) with the names. `ctx.skill(name)` serves the text and
+  refuses a skill the manifest did not declare. Declared skills are recorded on the run span as
+  `agent.skills` and on `RunResult.skills`.
+
 ## 0.1.2
 
 - `mcp-lock --registry` reports schema observations (`POST /v1/catalogs/tools/{name}/observations`)

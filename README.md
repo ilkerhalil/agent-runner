@@ -28,6 +28,7 @@ registry, it is the dispatcher. An agent handler cannot reach past either one.
 | `budget_usd_per_task` | `BudgetMeter.charge` after every model call | on the call that crosses the limit |
 | `max_latency_p95_ms` | stall guard at `p95 × 3` | on a genuine hang |
 | MCP tool schemas | `mcp.lock.json` vs the live `tools/list` hash | before the run builds any tools |
+| `skills` | `SkillLibrary` — `<root>/<name>/SKILL.md` must exist and be non-empty | before the grant check and the first model call |
 | — | `runtime.attest` | writes the version that ran, even after an abort |
 
 Measured, not asserted: every model call, every tool call and the run itself emit a span with
@@ -47,6 +48,21 @@ tokens, cost, latency and the manifest hash they ran under.
   in the audit ledger — high-volume, low-signal data does not belong in an append-only table.
 - **No price table for a model means no run.** `ModelUnpriced` is raised rather than letting the
   budget silently measure zero.
+
+## Skills: the gate asks if it is registered, the runner asks if it shipped
+
+The registry gate refuses a manifest that declares a skill the catalog does not know, or one whose
+`required_scopes` the manifest does not cover. That is a question about the catalogue, and it cannot
+answer the next one: **is the package actually in this image?** A manifest can pass the gate and then
+run on a deployment where the skill's instructions were never copied in — the agent silently drops a
+capability it advertises, and the trace still shows the skill's name.
+
+So `AgentRunner(skills=SkillLibrary(path))` checks the declared skills against the directory before
+the grant check and before the first model call. Anything missing — or a `SKILL.md` that is empty —
+raises `SkillUnavailable` (`skill_unavailable`) with the names, and no prompt is ever sent. The handler
+reads the instructions through `ctx.skill("claim-brief")`, which also refuses a skill the manifest did
+not declare, even when the file happens to be on disk. Declared skills land on the run span as
+`agent.skills`, so a trace says which capabilities were in play rather than implying them.
 
 ## MCP tools: approve the schema, not just the name
 
@@ -227,7 +243,7 @@ from the database. Captured output, 2026-12-03:
   · agent_registry_runtime_coverage_ratio{tenant="acme"} 1.0000
 ```
 
-Status: 52 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
+Status: 62 tests, 94% line coverage, `ruff` and `mypy` clean — CI runs all three on every push.
 
 ## Stopping a running agent, measured
 

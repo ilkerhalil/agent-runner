@@ -65,6 +65,9 @@ __all__ = [
     "RunJournal",
     "RunResult",
     "RunnerError",
+    "Skill",
+    "SkillLibrary",
+    "SkillUnavailable",
     "Span",
     "StdioTransport",
     "TaskStalled",
@@ -77,3 +80,6 @@ __all__ = [
     "ToolSpec",
     "Usage",
 ]
+
+from .errors import SkillUnavailable  # noqa: E402
+from .skills import Skill, SkillLibrary  # noqa: E402

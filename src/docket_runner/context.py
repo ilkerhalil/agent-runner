@@ -17,8 +17,9 @@ from docket.manifest import AgentManifest
 from docket.signers import Signer
 
 from .budget import BudgetMeter
-from .errors import GrantRejected, ToolNotAllowed, ToolScopeDenied
+from .errors import GrantRejected, SkillUnavailable, ToolNotAllowed, ToolScopeDenied
 from .model import ModelClient, ModelResponse
+from .skills import SkillLibrary
 from .telemetry import Telemetry
 from .tools import ToolRegistry
 
@@ -45,6 +46,20 @@ class RunContext:
     grant_verifier: Signer | None = None
     # Dondurma kontrolü: her model/araç çağrısından önce sorulur (TTL'li önbellek SDK'da).
     runtime: Any = None
+    # Manifestte ilan edilen beceriler; runner çalıştırma öncesi varlığını doğrular.
+    skills: SkillLibrary | None = None
+
+    def skill(self, name: str) -> str:
+        """İlan edilmiş bir becerinin talimat metni.
+
+        İki kapı: beceri manifestte ilan edilmiş olmalı (kütüphanede olması yetmez — ajan,
+        sözleşmesinde yazmayan bir yeteneği kullanamaz) ve kütüphanede bulunmalı.
+        """
+        if name not in (self.manifest.skills or ()):
+            raise SkillUnavailable(f"skill {name!r} is not declared in the manifest")
+        if self.skills is None:
+            raise SkillUnavailable(f"skill {name!r} cannot be loaded: no skill library")
+        return self.skills.get(name).instructions
 
     @property
     def allowed_tools(self) -> tuple[str, ...]:
