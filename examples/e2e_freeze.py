@@ -90,6 +90,18 @@ def call(
         return exc.code, json.loads(exc.read().decode("utf-8") or "{}")
 
 
+def two_step_unfreeze(base: str) -> tuple[int, dict]:
+    """Sahip ekip talep eder, güvenlik onaylar; 0.8.0'dan beri tek aktör çözemez."""
+    status, request = call("POST", f"{base}/v1/agents/{TENANT}/{AGENT}:request-unfreeze", PUB, {})
+    if status != 200:
+        return status, request
+    return call(
+        "POST",
+        f"{base}/v1/agents/{TENANT}/{AGENT}:unfreeze?request_id={request['request_id']}",
+        SEC,
+    )
+
+
 def main() -> int:
     if not (FRAMEWORK_ROOT / "pyproject.toml").exists():
         print(f"framework repo not found at {FRAMEWORK_ROOT}", file=sys.stderr)
@@ -155,11 +167,19 @@ def main() -> int:
                 "PUT",
                 f"{base}/v1/catalogs/tools/{name}",
                 PUB,
-                {"owner": owner, "description": desc},
+                {"owner": owner, "description": desc, "required_scopes": []},
             )
             assert status == 200, status
         for path, body in (
-            ("models/fake-small", {"provider": "internal", "note": "scripted model"}),
+            (
+                "models/fake-small",
+                {
+                    "provider": "internal",
+                    "note": "scripted model",
+                    "version": "1.0.0",
+                    "released_at": "2026-06-01",
+                },
+            ),
             (
                 "teams/claims-platform",
                 {"on_call": "claims-nobet", "allowed_scopes": ["claims:read", "kb:read"]},
@@ -234,7 +254,7 @@ def main() -> int:
         ok(f"{TENANT}/{AGENT}@{version} active in prod")
 
         # Önceki çalıştırma yarıda kaldıysa ajan dondurulmuş kalır: temiz başla.
-        call("POST", f"{base}/v1/agents/{TENANT}/{AGENT}:unfreeze", SEC)
+        two_step_unfreeze(base)
 
         from docket import AgentFrozen, AgentRuntime
         from docket.signers import HmacSigner
@@ -366,7 +386,7 @@ def main() -> int:
         assert rows[0][1] == "agent_frozen"
 
         step("6. unfreeze: recovery is another event on the same cursor")
-        status, body = call("POST", f"{base}/v1/agents/{TENANT}/{AGENT}:unfreeze", SEC)
+        status, body = two_step_unfreeze(base)
         assert status == 200, (status, body)
         status, _ = call("GET", f"{base}/v1/agents/{TENANT}/{AGENT}/resolve", RUN)
         ok(f"unfrozen (cursor {body['cursor']}) · resolve {status}")

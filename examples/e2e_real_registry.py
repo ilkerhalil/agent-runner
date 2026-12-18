@@ -150,14 +150,19 @@ def main() -> int:
                 "PUT",
                 f"{base}/v1/catalogs/tools/{name}",
                 PUB,
-                {"owner": owner, "description": desc},
+                {"owner": owner, "description": desc, "required_scopes": []},
             )
             assert status == 200, status
         status, _ = call(
             "PUT",
             f"{base}/v1/catalogs/models/fake-small",
             PUB,
-            {"provider": "internal", "note": "scripted model for tests"},
+            {
+                "provider": "internal",
+                "note": "scripted model for tests",
+                "version": "1.0.0",
+                "released_at": "2026-06-01",
+            },
         )
         assert status == 200, status
         status, _ = call(
