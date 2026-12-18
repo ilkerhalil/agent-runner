@@ -2,6 +2,15 @@
 
 Both releases are published from this repository by tag (`v*`) through PyPI's trusted publisher.
 
+## 0.1.4
+
+- **Follows `docket-sdk` 0.2.0.** The dependency was pinned to `<0.2`, so installing this package
+  beside `docket-server` 0.9+ forced pip to downgrade both to the pre-`subject` SDK and an older
+  server. It now requires `docket-sdk>=0.2.0,<0.3`; the 62 tests pass against 0.2.0.
+- `examples/e2e_freeze.py` and `examples/e2e_real_registry.py` follow the 13-check gate
+  (`required_scopes` on tools, pinned model version/released_at) and lift a freeze in two steps
+  (`:request-unfreeze`, then `:unfreeze?request_id=…`). The lockfile follows 0.2.0 too.
+
 ## 0.1.3
 
 - **The runner now reads `skills`.** It used to ignore the field entirely: the gate checked the

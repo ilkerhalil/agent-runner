@@ -300,7 +300,7 @@ Tests start a fake registry over real HTTP: same signing payload, same HMAC, sam
 
 Distribution name: **`docket-runner`** (import `docket_runner`); `0.1.0` is on the index, published
 by tag from this repository. Depends on
-`docket-sdk>=0.1.0,<0.2` and installs no server dependency (no FastAPI, no psycopg).
+`docket-sdk>=0.2.0,<0.3` and installs no server dependency (no FastAPI, no psycopg).
 
 Publishing is OIDC-only: `publish.yml` runs on a `v*` tag with `environment: pypi`, and its preflight
 stops early — with the owner's name — when that version already exists. No token in the repo.
